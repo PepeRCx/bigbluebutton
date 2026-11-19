@@ -25,6 +25,7 @@ import {
   restoreOriginalSpeakerVolume,
 } from './service';
 import logger from '/imports/startup/client/logger';
+import { TIMAI_TRANSLATION_COMPLETE } from '../translationStatus';
 
 const TTSController: React.FC = () => {
   const [voiceTranslationEnabled] = useVoiceTranslationEnable();
@@ -36,10 +37,10 @@ const TTSController: React.FC = () => {
     data: currentUser,
   } = useCurrentUser((u) => ({
     captionLocale: u.captionLocale,
-    odUserId: u.userId,
+    userId: u.userId,
   }));
 
-  const currentUserId = currentUser?.odUserId ?? '';
+  const currentUserId = currentUser?.userId ?? '';
   const captionLocale = currentUser?.captionLocale ?? 'en-US';
 
   const processedCaptionIdsRef = useRef<Set<string>>(new Set());
@@ -99,7 +100,17 @@ const TTSController: React.FC = () => {
         },
       }, 'TTS received new caption');
 
-      void speakText(caption.captionText, captionLocale);
+      speakText(
+        caption.captionText,
+        captionLocale,
+        caption.captionType === TIMAI_TRANSLATION_COMPLETE,
+        caption.userId,
+      ).catch((error: unknown) => {
+        logger.error({
+          logCode: 'tts_speak_error',
+          extraInfo: { errorMessage: error instanceof Error ? error.message : String(error) },
+        }, 'Failed to queue translated caption speech');
+      });
     });
   }, [captionsData, voiceTranslationEnabled, audioCaptionsEnabled, captionLocale]);
 
