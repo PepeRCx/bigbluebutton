@@ -845,6 +845,8 @@
     "app.audio.captions.button.showCaptionsIn": "Show captions in",
     "app.audio.captions.button.voiceTranslation": "Voice Translation",
     "app.audio.captions.button.voiceTranslationDesc": "Listen to translated captions as speech",
+    "app.audio.captions.translation.inProgress": "Translation in progress",
+    "app.audio.captions.translation.ready": "Translation ready",
     "app.audio.voiceTranslation.button.label": "Voice Translation",
     "app.audio.voiceTranslation.button.settings": "Voice Translation settings",
     "app.audio.voiceTranslation.enable": "Enable Voice Translation",
