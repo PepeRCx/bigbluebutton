@@ -270,6 +270,23 @@ const Avatar = styled.div`
   `}
 `;
 
+const TranslationStatusDot = styled.div`
+  position: absolute;
+  left: .125rem;
+  bottom: .125rem;
+  width: .65rem;
+  height: .65rem;
+  border: 2px solid ${userListBg};
+  border-radius: 50%;
+  z-index: 3;
+  background-color: ${({ $status }) => ($status === 'completed' ? colorSuccess : '#ff4d4f')};
+
+  [dir="rtl"] & {
+    left: auto;
+    right: .125rem;
+  }
+`;
+
 const Skeleton = styled.div`
   & .react-loading-skeleton {    
     height: 2.25rem;
@@ -284,4 +301,5 @@ export default {
   Talking,
   Avatar,
   Skeleton,
+  TranslationStatusDot,
 };
