@@ -8,67 +8,51 @@ import useCurrentUser from '/imports/ui/core/hooks/useCurrentUser';
 import { splitTranscript } from '../service';
 import useDeduplicatedSubscription from '/imports/ui/core/hooks/useDeduplicatedSubscription';
 import connectionStatus from '/imports/ui/core/graphql/singletons/connectionStatus';
+import {
+  TIMAI_TRANSLATION_PENDING,
+  TIMAI_TRANSLATION_FAILED,
+} from '../translationStatus';
 
 interface AudioCaptionsLiveProps {
   captions: Caption[];
 }
 
-const AudioCaptionsLive: React.FC<AudioCaptionsLiveProps> = ({
-  captions,
-}) => {
-  return (
-    <Styled.Wrapper>
-      <>
-        {
-          captions.length > 0 ? captions.map((caption) => {
-            const {
-              user,
-              captionText,
-            } = caption;
-            return (
-              <Styled.CaptionWrapper
-                key={caption.captionId}
+const AudioCaptionsLive: React.FC<AudioCaptionsLiveProps> = ({ captions }) => (
+  <Styled.Wrapper>
+    {captions.map((caption) => {
+      const { user, captionText } = caption;
+      return (
+        <Styled.CaptionWrapper key={caption.captionId}>
+          {!user ? null : (
+            <Styled.UserAvatarWrapper>
+              <Styled.UserAvatar
+                avatar={user.avatar}
+                color={user.color}
+                moderator={user.isModerator}
               >
-                {!user ? null : (
-                  <Styled.UserAvatarWrapper>
-                    <Styled.UserAvatar
-                      avatar={user.avatar}
-                      color={user.color}
-                      moderator={user.isModerator}
-                    >
-                      {user.avatar ? '' : user.name.slice(0, 2)}
-                    </Styled.UserAvatar>
-                  </Styled.UserAvatarWrapper>
-                )}
-                <Styled.Captions hasContent>
-                  {!captionText ? '' : captionText}
-                </Styled.Captions>
-                <Styled.VisuallyHidden
-                  aria-atomic
-                  aria-live="polite"
-                >
-                  {!captionText ? '' : captionText}
-                </Styled.VisuallyHidden>
-              </Styled.CaptionWrapper>
-            );
-          }) : null
-        }
-      </>
-    </Styled.Wrapper>
-  );
-};
+                {user.avatar ? '' : user.name.slice(0, 2)}
+              </Styled.UserAvatar>
+            </Styled.UserAvatarWrapper>
+          )}
+          <Styled.Captions hasContent>{captionText}</Styled.Captions>
+          <Styled.VisuallyHidden aria-atomic aria-live="polite">
+            {captionText}
+          </Styled.VisuallyHidden>
+        </Styled.CaptionWrapper>
+      );
+    })}
+  </Styled.Wrapper>
+);
 
 const AudioCaptionsLiveContainer: React.FC = () => {
   const {
     data: currentUser,
   } = useCurrentUser((u) => ({
     captionLocale: u.captionLocale,
-    odUserId: u.userId,
+    userId: u.userId,
   }));
   const [audioCaptionsEnable] = useAudioCaptionEnable();
-
-  // Get current user ID for filtering out self-captions
-  const currentUserId = currentUser?.odUserId ?? '';
+  const currentUserId = currentUser?.userId ?? '';
 
   const {
     data: AudioCaptionsLiveData,
@@ -98,18 +82,15 @@ const AudioCaptionsLiveContainer: React.FC = () => {
     return null;
   }
 
-  if (!AudioCaptionsLiveData) return null;
-  if (!AudioCaptionsLiveData.caption) return null;
-  if (!AudioCaptionsLiveData.caption[0]) return null;
-
-  if (!audioCaptionsEnable) return null;
+  if (!AudioCaptionsLiveData?.caption || !audioCaptionsEnable) return null;
 
   return (
     <AudioCaptionsLive
-      captions={AudioCaptionsLiveData.caption.map((c) => {
-        const splits = splitTranscript(c);
-        return splits;
-      }).flat().filter((c) => c.captionText)}
+      captions={AudioCaptionsLiveData.caption
+        .filter((caption) => caption.captionType !== TIMAI_TRANSLATION_PENDING
+          && caption.captionType !== TIMAI_TRANSLATION_FAILED
+          && caption.captionText)
+        .flatMap((caption) => splitTranscript(caption))}
     />
   );
 };
