@@ -20,6 +20,8 @@ interface VoiceMessage {
 
 export interface TimAIVoiceCallbacks {
   onTranscript: (text: string, sequence: number) => void | Promise<void>;
+  onTranslationStarted: (targetLocale: string, sequence: number) => void | Promise<void>;
+  onTranslationError: (targetLocale: string, sequence: number) => void | Promise<void>;
   onTranslation: (text: string, targetLocale: string, sequence: number) => void | Promise<void>;
   onError: (error: string) => void | Promise<void>;
 }
@@ -81,6 +83,13 @@ function createTargetConnection(
     donePromise,
   };
 
+  let callbackQueue = Promise.resolve();
+  const queueCallback = (callback: () => void | Promise<void>) => {
+    callbackQueue = callbackQueue
+      .then(callback)
+      .catch((error: unknown) => reportCallbackError(callbacks, error));
+  };
+
   const readyTimeout = setTimeout(() => {
     connection.rejectReady(new Error(`Timed out connecting to Tim AI v2 for ${targetLanguage}`));
     socket.terminate();
@@ -125,9 +134,25 @@ function createTargetConnection(
 
     if (message.type === 'transcript' && message.is_final && message.utterance_id && message.text) {
       connection.currentSequence += 1;
-      connection.sequenceByUtterance.set(message.utterance_id, connection.currentSequence);
-      void Promise.resolve(callbacks.onTranscript(message.text, connection.currentSequence))
-        .catch((error: unknown) => reportCallbackError(callbacks, error));
+      const sequence = connection.currentSequence;
+      connection.sequenceByUtterance.set(message.utterance_id, sequence);
+      queueCallback(() => callbacks.onTranscript(message.text as string, sequence));
+      return;
+    }
+
+    if ((message.type === 'translation_started' || message.type === 'translation_error')
+      && message.utterance_id) {
+      const sequence = connection.sequenceByUtterance.get(message.utterance_id);
+      const targetLocale = TIMAI_TO_BBB_LOCALE[targetLanguage];
+      if (sequence !== undefined && targetLocale) {
+        const callback = message.type === 'translation_started'
+          ? callbacks.onTranslationStarted
+          : callbacks.onTranslationError;
+        queueCallback(() => callback(targetLocale, sequence));
+      }
+      if (message.type === 'translation_error') {
+        connection.sequenceByUtterance.delete(message.utterance_id);
+      }
       return;
     }
 
@@ -135,8 +160,7 @@ function createTargetConnection(
       const sequence = connection.sequenceByUtterance.get(message.utterance_id);
       const targetLocale = TIMAI_TO_BBB_LOCALE[targetLanguage];
       if (sequence !== undefined && targetLocale) {
-        void Promise.resolve(callbacks.onTranslation(message.text, targetLocale, sequence))
-          .catch((error: unknown) => reportCallbackError(callbacks, error));
+        queueCallback(() => callbacks.onTranslation(message.text as string, targetLocale, sequence));
       }
       connection.sequenceByUtterance.delete(message.utterance_id);
       return;
