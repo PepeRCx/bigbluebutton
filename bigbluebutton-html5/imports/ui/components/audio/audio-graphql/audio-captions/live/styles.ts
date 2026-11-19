@@ -54,6 +54,7 @@ const VisuallyHidden = styled.div`
   border: 0;
 `;
 
+
 const UserAvatarWrapper = styled.div`
   background: #000000a0;
   min-height: 3.25;
