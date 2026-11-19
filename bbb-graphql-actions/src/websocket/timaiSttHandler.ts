@@ -170,6 +170,35 @@ async function publishTranscript(
   await redisClient.publish('to-akka-apps-redis-channel', JSON.stringify(redisPayload));
 }
 
+const TIMAI_TRANSLATION_PENDING = 'TIMAI_TRANSLATION_PENDING';
+const TIMAI_TRANSLATION_FAILED = 'TIMAI_TRANSLATION_FAILED';
+const TIMAI_TRANSLATION_CAPTION = 'TIMAI_TRANSLATION_COMPLETE';
+
+async function publishTranslationCaption(
+  redisClient: RedisClientType,
+  meetingId: string,
+  userId: string,
+  transcriptId: string,
+  transcript: string,
+  locale: string,
+  captionType: string,
+): Promise<void> {
+  const eventName = 'CaptionSubmitTranscriptPubMsg';
+  const payload = {
+    envelope: {
+      name: eventName,
+      routing: { meetingId, userId },
+      timestamp: Date.now(),
+    },
+    core: {
+      header: { name: eventName, meetingId, userId },
+      body: { transcriptId, transcript, locale, captionType },
+    },
+  };
+
+  await redisClient.publish('to-akka-apps-redis-channel', JSON.stringify(payload));
+}
+
 async function publishTranslations(
   redisClient: RedisClientType,
   meetingId: string,
@@ -187,6 +216,8 @@ async function publishTranslations(
     return;
   }
 
+  const showTimAIStatus = TRANSLATION_PROVIDER === 'tim-ai';
+  const pendingIds: string[] = [];
   try {
     const targetLocales = TRANSLATION_PROVIDER === 'tim-ai'
       ? await getTargetLocales(meetingId, sourceLocale, supportedLocales)
@@ -197,10 +228,27 @@ async function publishTranslations(
       return;
     }
 
-    const translations = await translateText(transcript, sourceLocale, targetLocales);
+    if (showTimAIStatus) {
+      for (const locale of targetLocales) {
+        const translatedTranscriptId = `${baseTranscriptId}-${locale}`;
+        pendingIds.push(translatedTranscriptId);
+        await publishTranslationCaption(
+          redisClient,
+          meetingId,
+          userId,
+          translatedTranscriptId,
+          '',
+          locale,
+          TIMAI_TRANSLATION_PENDING,
+        );
+      }
+    }
 
+    const translations = await translateText(transcript, sourceLocale, targetLocales);
+    const completedLocales = new Set<string>();
     for (const translation of translations) {
       const translatedTranscriptId = `${baseTranscriptId}-${translation.locale}`;
+      completedLocales.add(translation.locale);
       await publishTranscript(
         redisClient,
         meetingId,
@@ -210,9 +258,48 @@ async function publishTranslations(
         translation.locale,
         true
       );
+      if (showTimAIStatus) {
+        await publishTranslationCaption(
+          redisClient,
+          meetingId,
+          userId,
+          translatedTranscriptId,
+          translation.text,
+          translation.locale,
+          TIMAI_TRANSLATION_CAPTION,
+        );
+      }
+    }
+
+    if (showTimAIStatus) {
+      for (const locale of targetLocales.filter((targetLocale) => !completedLocales.has(targetLocale))) {
+        await publishTranslationCaption(
+          redisClient,
+          meetingId,
+          userId,
+          `${baseTranscriptId}-${locale}`,
+          '',
+          locale,
+          TIMAI_TRANSLATION_FAILED,
+        );
+      }
     }
   } catch (error) {
     console.error('[TimAI-STTHandler] Translation error:', error);
+    await Promise.all(pendingIds.map((transcriptId) => {
+      const locale = transcriptId.slice(baseTranscriptId.length + 1);
+      return publishTranslationCaption(
+        redisClient,
+        meetingId,
+        userId,
+        transcriptId,
+        '',
+        locale,
+        TIMAI_TRANSLATION_FAILED,
+      ).catch((publishError) => {
+        console.error('[TimAI-STTHandler] Failed to publish translation failure status:', publishError);
+      });
+    }));
   }
 }
 
@@ -262,6 +349,7 @@ async function handleConnection(
   connections.set(ws, connection);
 
   let session: STTSession | TimAIVoiceSession | null = null;
+  const pendingTranslationIds = new Map<string, string>();
 
   if (
     TRANSLATION_PROVIDER === 'tim-ai'
@@ -309,6 +397,47 @@ async function handleConnection(
           }
 
         },
+        onTranslationStarted: async (targetLocale, sequence) => {
+          const transcriptId = transcriptIds.get(sequence);
+          if (!transcriptId) return;
+
+          const demandedLocales = await getTargetLocales(
+            meetingId,
+            locale,
+            getSupportedLocales(),
+          );
+          if (!demandedLocales.includes(targetLocale)) return;
+
+          const translatedTranscriptId = `${transcriptId}-${targetLocale}`;
+          pendingTranslationIds.set(translatedTranscriptId, targetLocale);
+          await publishTranslationCaption(
+            redisClient,
+            meetingId,
+            moderatorUserId,
+            translatedTranscriptId,
+            '',
+            targetLocale,
+            TIMAI_TRANSLATION_PENDING,
+          );
+        },
+        onTranslationError: async (targetLocale, sequence) => {
+          const transcriptId = transcriptIds.get(sequence);
+          if (!transcriptId) return;
+
+          const translatedTranscriptId = `${transcriptId}-${targetLocale}`;
+          if (!pendingTranslationIds.has(translatedTranscriptId)) return;
+
+          await publishTranslationCaption(
+            redisClient,
+            meetingId,
+            moderatorUserId,
+            translatedTranscriptId,
+            '',
+            targetLocale,
+            TIMAI_TRANSLATION_FAILED,
+          );
+          pendingTranslationIds.delete(translatedTranscriptId);
+        },
         onTranslation: async (text, targetLocale, sequence) => {
           const transcriptId = transcriptIds.get(sequence);
           if (!transcriptId) {
@@ -320,7 +449,18 @@ async function handleConnection(
             locale,
             getSupportedLocales(),
           );
+          const translatedTranscriptId = `${transcriptId}-${targetLocale}`;
           if (!demandedLocales.includes(targetLocale)) {
+            await publishTranslationCaption(
+              redisClient,
+              meetingId,
+              moderatorUserId,
+              translatedTranscriptId,
+              '',
+              targetLocale,
+              TIMAI_TRANSLATION_CAPTION,
+            );
+            pendingTranslationIds.delete(translatedTranscriptId);
             return;
           }
 
@@ -328,14 +468,36 @@ async function handleConnection(
             redisClient,
             meetingId,
             moderatorUserId,
-            `${transcriptId}-${targetLocale}`,
+            translatedTranscriptId,
             text,
             targetLocale,
             true,
           );
+          await publishTranslationCaption(
+            redisClient,
+            meetingId,
+            moderatorUserId,
+            translatedTranscriptId,
+            text,
+            targetLocale,
+            TIMAI_TRANSLATION_CAPTION,
+          );
+          pendingTranslationIds.delete(translatedTranscriptId);
         },
-        onError: (error) => {
+        onError: async (error) => {
           console.error('[TimAI-STTHandler] Tim AI v2 error:', error);
+          await Promise.all([...pendingTranslationIds].map(async ([transcriptId, targetLocale]) => {
+            await publishTranslationCaption(
+              redisClient,
+              meetingId,
+              moderatorUserId,
+              transcriptId,
+              '',
+              targetLocale,
+              TIMAI_TRANSLATION_FAILED,
+            );
+            pendingTranslationIds.delete(transcriptId);
+          }));
           if (ws.readyState === WebSocket.OPEN) {
             ws.send(JSON.stringify({ type: 'error', error }));
           }
@@ -490,6 +652,21 @@ async function handleConnection(
         console.error('[TimAI-STTHandler] Error closing session:', error);
       }
     }
+
+    await Promise.all([...pendingTranslationIds].map(async ([transcriptId, targetLocale]) => {
+      await publishTranslationCaption(
+        redisClient,
+        meetingId,
+        moderatorUserId,
+        transcriptId,
+        '',
+        targetLocale,
+        TIMAI_TRANSLATION_FAILED,
+      ).catch((error) => {
+        console.error('[TimAI-STTHandler] Failed to clear interrupted translation status:', error);
+      });
+      pendingTranslationIds.delete(transcriptId);
+    }));
 
     connections.delete(ws);
   });
