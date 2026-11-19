@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 
 import { UI_DATA_LISTENER_SUBSCRIBED } from 'bigbluebutton-html-plugin-sdk/dist/cjs/ui-data/hooks/consts';
 import { UserListUiDataPayloads } from 'bigbluebutton-html-plugin-sdk/dist/cjs/ui-data/domain/user-list/types';
@@ -14,6 +14,9 @@ import UserListParticipantsPageContainer from './page/component';
 import IntersectionWatcher from './intersection-watcher/intersectionWatcher';
 import { setLocalUserList } from '/imports/ui/core/hooks/useLoadedUserList';
 import roveBuilder from '/imports/ui/core/utils/keyboardRove';
+import useTimAITranslationStatuses, {
+  TimAITranslationStatusContext,
+} from '/imports/ui/components/audio/audio-graphql/audio-captions/translationStatus';
 
 interface UserListParticipantsProps {
   count: number;
@@ -45,6 +48,7 @@ const UserListParticipants: React.FC<UserListParticipantsProps> = ({
   }, [visibleUsers]);
 
   const rove = useMemo(() => roveBuilder(selectedUserRef, 'user-index'), []);
+  const translationStatuses = useTimAITranslationStatuses();
 
   // --- Plugin related code ---
   useEffect(() => {
@@ -81,7 +85,7 @@ const UserListParticipants: React.FC<UserListParticipantsProps> = ({
 
   const amountOfPages = Math.ceil(count / 50);
   return (
-    (
+    <TimAITranslationStatusContext.Provider value={translationStatuses}>
       <Styled.UserListColumn
         onKeyDown={rove}
         tabIndex={0}
@@ -124,7 +128,7 @@ const UserListParticipants: React.FC<UserListParticipantsProps> = ({
           }
         </Styled.VirtualizedList>
       </Styled.UserListColumn>
-    )
+    </TimAITranslationStatusContext.Provider>
   );
 };
 
