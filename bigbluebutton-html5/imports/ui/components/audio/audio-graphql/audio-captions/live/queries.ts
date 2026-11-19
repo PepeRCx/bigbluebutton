@@ -2,6 +2,7 @@ import { gql } from '@apollo/client';
 import { User } from '/imports/ui/Types/user';
 
 export interface Caption {
+  userId: string;
   user: Pick<User, 'avatar' | 'color' | 'isModerator' | 'name'>;
   captionText: string;
   captionId: string;
@@ -36,6 +37,7 @@ export const GET_CAPTIONS = gql`
       {createdAt: asc},
       {captionId: asc}
     ]) {
+      userId
       user {
         avatar
         color
