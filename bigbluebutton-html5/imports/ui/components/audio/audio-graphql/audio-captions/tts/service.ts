@@ -32,6 +32,8 @@ interface TTSResponse {
 interface TTSQueueItem {
   text: string;
   locale: string;
+  isTimAITranslation: boolean;
+  userId: string;
   resolve: (success: boolean) => void;
 }
 
@@ -39,6 +41,18 @@ interface TTSQueueItem {
 let currentAudioSource: AudioBufferSourceNode | null = null;
 let audioContext: AudioContext | null = null;
 let isPlaying = false;
+let isTimAITranslationPlaying = false;
+let timAITranslationPlayingUserId: string | null = null;
+
+const setTimAITranslationPlaying = (playing: boolean, userId: string | null = null): void => {
+  const nextUserId = playing ? userId : null;
+  if (isTimAITranslationPlaying === playing && timAITranslationPlayingUserId === nextUserId) return;
+  isTimAITranslationPlaying = playing;
+  timAITranslationPlayingUserId = nextUserId;
+  window.dispatchEvent(new CustomEvent('timaiTranslationPlaybackStateChanged', {
+    detail: { isPlaying: playing, userId: nextUserId },
+  }));
+};
 let ttsQueue: TTSQueueItem[] = [];
 let playbackSessionId = 0;
 let activeProcessingSessionId: number | null = null;
@@ -86,6 +100,7 @@ export const stopTTSAudio = (): void => {
     currentAudioSource = null;
   }
   isPlaying = false;
+  setTimAITranslationPlaying(false);
 };
 
 export const clearTTSQueue = (): void => {
@@ -259,6 +274,8 @@ const fetchTTSAudio = async (
 const playAudioBuffer = async (
   audioBuffer: ArrayBuffer,
   sessionId: number,
+  isTimAITranslation: boolean,
+  userId: string,
 ): Promise<boolean> => {
   const ctx = getAudioContext();
 
@@ -288,12 +305,14 @@ const playAudioBuffer = async (
   // Track playback state
   currentAudioSource = source;
   isPlaying = true;
+  setTimAITranslationPlaying(isTimAITranslation, isTimAITranslation ? userId : null);
 
   return new Promise<boolean>((resolve) => {
     source.onended = () => {
       isPlaying = false;
       if (currentAudioSource === source) {
         currentAudioSource = null;
+        setTimAITranslationPlaying(false);
       }
       resolve(sessionId === playbackSessionId);
     };
@@ -323,9 +342,10 @@ const processQueue = async (sessionId: number): Promise<void> => {
     }
 
     try {
-      const played = await playAudioBuffer(audioBuffer, sessionId);
+      const played = await playAudioBuffer(audioBuffer, sessionId, item.isTimAITranslation, item.userId);
       item.resolve(played && sessionId === playbackSessionId);
     } catch (error) {
+      setTimAITranslationPlaying(false);
       logger.error({
         logCode: 'tts_play_error',
         extraInfo: { errorMessage: (error as Error).message },
@@ -361,7 +381,12 @@ const startQueueProcessing = (): void => {
  * Main function to speak text using TTS
  * Handles queueing, muting original speaker, and playback
  */
-export const speakText = async (text: string, locale: string): Promise<boolean> => {
+export const speakText = async (
+  text: string,
+  locale: string,
+  isTimAITranslation = false,
+  userId = '',
+): Promise<boolean> => {
   if (!text.trim()) {
     return false;
   }
@@ -377,6 +402,8 @@ export const speakText = async (text: string, locale: string): Promise<boolean> 
     ttsQueue.push({
       text,
       locale,
+      isTimAITranslation,
+      userId,
       resolve: (success) => {
         if (success) {
           logger.info({ logCode: 'tts_speak_success' }, 'TTS audio playing');
@@ -393,6 +420,8 @@ export const speakText = async (text: string, locale: string): Promise<boolean> 
  * Checks if TTS is currently playing
  */
 export const isTTSPlaying = (): boolean => isPlaying || ttsQueue.length > 0;
+
+export const isTimAITranslationTTSPlaying = (): boolean => isTimAITranslationPlaying;
 
 /**
  * Checks if TTS service is available
