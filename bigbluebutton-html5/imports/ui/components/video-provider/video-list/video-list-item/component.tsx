@@ -1,4 +1,8 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, {
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 import { defineMessages, useIntl } from 'react-intl';
 import { UserCameraHelperButton } from 'bigbluebutton-html-plugin-sdk';
 import { UpdatedDataForUserCameraDomElement } from 'bigbluebutton-html-plugin-sdk/dist/cjs/dom-element-manipulation/user-camera/types';
@@ -23,6 +27,10 @@ import { VIDEO_TYPES } from '/imports/ui/components/video-provider/enums';
 import PluginButtonContainer from '../../../plugins/plugin-button/container';
 import { UserCameraHelperAreas } from '../../../plugins-engine/extensible-areas/components/user-camera-helper/types';
 import PluginMenuActions from './plugin-menu-actions/component';
+import {
+  translationStatusMessages,
+  useTimAITranslationStatus,
+} from '/imports/ui/components/audio/audio-graphql/audio-captions/translationStatus';
 
 const intlMessages = defineMessages({
   disableDesc: {
@@ -124,6 +132,14 @@ const VideoListItem: React.FC<VideoListItemProps> = (props) => {
   } = props;
 
   const intl = useIntl();
+
+  let captionLocale: string | undefined;
+  if ('user' in stream) {
+    captionLocale = stream.user?.captionLocale;
+  } else if ('captionLocale' in stream) {
+    captionLocale = stream.captionLocale;
+  }
+  const translationStatus = useTimAITranslationStatus(stream.userId, captionLocale);
 
   const [videoDataLoaded, setVideoDataLoaded] = useState(false);
   const [isStreamHealthy, setIsStreamHealthy] = useState(false);
@@ -470,6 +486,14 @@ const VideoListItem: React.FC<VideoListItemProps> = (props) => {
           playsInline
         />
       </Styled.VideoContainer>
+
+      {translationStatus && (
+        <Styled.TranslationStatusDot
+          pending={translationStatus === 'pending' || translationStatus === 'failed'}
+          role="status"
+          aria-label={`${name}: ${intl.formatMessage(translationStatusMessages[translationStatus])}`}
+        />
+      )}
 
       {isStream && ((isSelfViewDisabled && stream.userId === Auth.userID)
       || disabledCams.includes(cameraId)) && (
