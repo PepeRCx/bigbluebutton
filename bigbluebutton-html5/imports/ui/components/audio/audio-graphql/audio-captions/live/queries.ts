@@ -7,6 +7,7 @@ export interface Caption {
   captionText: string;
   captionId: string;
   captionType: string;
+  locale: string;
   createdAt: string;
 }
 
@@ -27,7 +28,6 @@ export interface GetAudioCaptions {
   }>;
 }
 
-// Subscription that filters by locale AND excludes current user's own captions
 export const GET_CAPTIONS = gql`
   subscription getCaptions($locale: String!, $excludeUserId: String!) {
     caption(where: {
@@ -47,6 +47,7 @@ export const GET_CAPTIONS = gql`
       captionText
       captionId
       captionType
+      locale
       createdAt
     }
   }
