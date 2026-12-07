@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react';
+import React, { useEffect, useMemo } from 'react';
 
 import { UI_DATA_LISTENER_SUBSCRIBED } from 'bigbluebutton-html-plugin-sdk/dist/cjs/ui-data/hooks/consts';
 import { UserListUiDataPayloads } from 'bigbluebutton-html-plugin-sdk/dist/cjs/ui-data/domain/user-list/types';
@@ -14,9 +14,6 @@ import UserListParticipantsPageContainer from './page/component';
 import IntersectionWatcher from './intersection-watcher/intersectionWatcher';
 import { setLocalUserList } from '/imports/ui/core/hooks/useLoadedUserList';
 import roveBuilder from '/imports/ui/core/utils/keyboardRove';
-import useTimAITranslationStatuses, {
-  TimAITranslationStatusContext,
-} from '/imports/ui/components/audio/audio-graphql/audio-captions/translationStatus';
 
 interface UserListParticipantsProps {
   count: number;
@@ -48,7 +45,6 @@ const UserListParticipants: React.FC<UserListParticipantsProps> = ({
   }, [visibleUsers]);
 
   const rove = useMemo(() => roveBuilder(selectedUserRef, 'user-index'), []);
-  const translationStatuses = useTimAITranslationStatuses();
 
   // --- Plugin related code ---
   useEffect(() => {
@@ -85,20 +81,35 @@ const UserListParticipants: React.FC<UserListParticipantsProps> = ({
 
   const amountOfPages = Math.ceil(count / 50);
   return (
-    <TimAITranslationStatusContext.Provider value={translationStatuses}>
-      <Styled.UserListColumn
-        onKeyDown={rove}
-        tabIndex={0}
-        role="list"
-      >
-        <Styled.VirtualizedList as="ul" ref={userListRef}>
-          {
-            Array.from({ length: amountOfPages }).map((_, i) => {
-              const isLastItem = amountOfPages === (i + 1);
-              const restOfUsers = count % 50;
-              const key = i;
-              return i === 0
-                ? (
+    <Styled.UserListColumn
+      onKeyDown={rove}
+      tabIndex={0}
+      role="list"
+    >
+      <Styled.VirtualizedList as="ul" ref={userListRef}>
+        {
+          Array.from({ length: amountOfPages }).map((_, i) => {
+            const isLastItem = amountOfPages === (i + 1);
+            const restOfUsers = count % 50;
+            const key = i;
+            return i === 0
+              ? (
+                <UserListParticipantsPageContainer
+                  key={key}
+                  index={i}
+                  isLastItem={isLastItem}
+                  restOfUsers={isLastItem ? restOfUsers : 50}
+                  setVisibleUsers={setVisibleUsers}
+                />
+              )
+              : (
+                <IntersectionWatcher
+                  // eslint-disable-next-line react/no-array-index-key
+                  key={i}
+                  ParentRef={userListRef}
+                  isLastItem={isLastItem}
+                  restOfUsers={isLastItem ? restOfUsers : 50}
+                >
                   <UserListParticipantsPageContainer
                     key={key}
                     index={i}
@@ -106,29 +117,12 @@ const UserListParticipants: React.FC<UserListParticipantsProps> = ({
                     restOfUsers={isLastItem ? restOfUsers : 50}
                     setVisibleUsers={setVisibleUsers}
                   />
-                )
-                : (
-                  <IntersectionWatcher
-                    // eslint-disable-next-line react/no-array-index-key
-                    key={i}
-                    ParentRef={userListRef}
-                    isLastItem={isLastItem}
-                    restOfUsers={isLastItem ? restOfUsers : 50}
-                  >
-                    <UserListParticipantsPageContainer
-                      key={key}
-                      index={i}
-                      isLastItem={isLastItem}
-                      restOfUsers={isLastItem ? restOfUsers : 50}
-                      setVisibleUsers={setVisibleUsers}
-                    />
-                  </IntersectionWatcher>
-                );
-            })
-          }
-        </Styled.VirtualizedList>
-      </Styled.UserListColumn>
-    </TimAITranslationStatusContext.Provider>
+                </IntersectionWatcher>
+              );
+          })
+        }
+      </Styled.VirtualizedList>
+    </Styled.UserListColumn>
   );
 };
 
