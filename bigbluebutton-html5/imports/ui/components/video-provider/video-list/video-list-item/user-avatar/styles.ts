@@ -24,6 +24,10 @@ const UserAvatarStyled = styled(UserAvatar)<{
     filter: grayscale(50%) opacity(50%);
   `}
 
+  & > span[title] {
+    z-index: 4;
+  }
+
   ${({ dialIn }) => dialIn && `
     &:before {
       content: "\\00a0\\e91a\\00a0";
