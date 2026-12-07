@@ -715,7 +715,7 @@
     "app.audio.captions.button.language": "Taal",
     "app.audio.captions.button.transcription": "Transcriptie",
     "app.audio.captions.button.transcriptionSettings": "Transcriptieinstellingen",
-    "app.audio.captions.speech.title": "Automatische transcriptie",
+    "app.audio.captions.speech.title": "Selecteer je taal voor vertaling",
     "app.audio.captions.speech.disabled": "Uitgeschakeld",
     "app.audio.captions.speech.unsupported": "Je browser ondersteunt geen spraakherkenning. Er zal geen transcriptie van je audio gebeuren",
     "app.audio.captions.select.de-DE": "Duits",
