@@ -840,7 +840,7 @@
     "app.audio.captions.button.transcription": "표기",
     "app.audio.captions.button.transcriptionSettings": "표기 설정",
     "app.audio.captions.button.autoDetect": "Auto Detect",
-    "app.audio.captions.speech.title": "자동 표기",
+    "app.audio.captions.speech.title": "번역할 언어 선택",
     "app.audio.captions.speech.disabled": "사용 안 함",
     "app.audio.captions.speech.unsupported": "브라우저가 음성인식을 지원하지 않습니다. 음성이 스크립트로 작성되지 않습니다 ",
     "app.audio.captions.speech.auto": "Auto Detect",
