@@ -2,6 +2,7 @@ import React, { useEffect } from 'react';
 import { useMutation, useReactiveVar } from '@apollo/client';
 import AudioCaptionsLiveContainer from '/imports/ui/components/audio/audio-graphql/audio-captions/live/component';
 import { TTSController } from '/imports/ui/components/audio/audio-graphql/audio-captions/tts';
+import { TimAITranslationStatusProvider } from '/imports/ui/components/audio/audio-graphql/audio-captions/translationStatus';
 import getFromUserSettings from '/imports/ui/services/users-settings';
 import {
   useIsPresentationEnabled,
@@ -137,10 +138,10 @@ const AppContainer = (props) => {
     );
   }, [partialUtterances, minUtteranceLength]);
 
-  if (!currentUser) return null;
+  if (!currentUser?.userId) return null;
 
-  return currentUser?.userId
-    ? (
+  return (
+    <TimAITranslationStatusProvider key={currentUser.userId}>
       <App
         {...{
           fitToWidth,
@@ -177,8 +178,8 @@ const AppContainer = (props) => {
         }}
         {...props}
       />
-    )
-    : null;
+    </TimAITranslationStatusProvider>
+  );
 };
 
 export default AppContainer;
