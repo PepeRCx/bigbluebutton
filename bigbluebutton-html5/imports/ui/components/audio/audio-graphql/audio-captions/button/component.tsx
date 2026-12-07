@@ -16,9 +16,7 @@ import { User } from '/imports/ui/Types/user';
 import { SET_CAPTION_LOCALE } from '/imports/ui/core/graphql/mutations/userMutations';
 import useMeeting from '/imports/ui/core/hooks/useMeeting';
 import { ActiveCaptionsResponse, getactiveCaptions } from './queries';
-import AudioCaptionsService from '/imports/ui/components/audio/audio-graphql/audio-captions/service';
 import useDeduplicatedSubscription from '/imports/ui/core/hooks/useDeduplicatedSubscription';
-import { TRANSCRIPTION_LOCALE } from '/imports/ui/components/audio/audio-graphql/audio-captions/transcriptionLocale';
 
 const getTranslationLanguages = () => window.meetingClientSettings?.public?.app?.audioCaptions
   ?.translation?.supportedLanguages || [];
@@ -39,37 +37,12 @@ const messages: { [key: string]: { id: string; description?: string } } = {
     id: 'app.audio.captions.button.transcriptionSettings',
     description: 'Audio captions settings modal',
   },
-  transcription: {
-    id: 'app.audio.captions.button.transcription',
-    description: 'Audio speech transcription label',
-  },
-  transcriptionOn: {
-    id: 'app.switch.onLabel',
-  },
-  transcriptionOff: {
-    id: 'app.switch.offLabel',
-  },
-  language: {
-    id: 'app.audio.captions.button.language',
-    description: 'Audio speech recognition language label',
-  },
-  autoDetect: {
-    id: 'app.audio.captions.button.autoDetect',
-    description: 'Audio speech recognition language auto detect',
-  },
+
   showCaptionsIn: {
     id: 'app.audio.captions.button.showCaptionsIn',
     description: 'Show captions in language selector label',
   },
 };
-
-Object.keys(TRANSCRIPTION_LOCALE).forEach((key: string) => {
-  const localeKey = TRANSCRIPTION_LOCALE[key as keyof typeof TRANSCRIPTION_LOCALE];
-  messages[localeKey] = {
-    id: `app.audio.captions.select.${localeKey}`,
-    description: `Audio speech recognition ${key} language`,
-  };
-});
 
 const intlMessages = defineMessages(messages);
 
@@ -88,11 +61,11 @@ const AudioCaptionsButton: React.FC<AudioCaptionsButtonProps> = ({
   availableVoices,
   isSupported,
 }) => {
-  const knownLocales = window.meetingClientSettings.public.captions.locales;
   const PROVIDER = window.meetingClientSettings.public.app.audioCaptions.provider;
   const allowedCaptionLocales = getAllowedCaptionLocales();
-  const filteredAvailableVoices = availableVoices
-    .filter((voice) => voice !== 'auto' && voice !== '' && allowedCaptionLocales.includes(voice));
+  const filteredAvailableVoices = Array.from(new Set(
+    availableVoices.filter((voice) => voice !== 'auto' && voice !== '' && allowedCaptionLocales.includes(voice)),
+  ));
 
   const intl = useIntl();
   const [active] = useAudioCaptionEnable();
@@ -123,15 +96,17 @@ const AudioCaptionsButton: React.FC<AudioCaptionsButtonProps> = ({
     if (!isCaptionLocaleSet()) selectedCaptionLocale.current = getSelectedLocaleValue;
   }, [currentCaptionLocale]);
 
-  const shouldRenderChevron = isSupported;
   const shouldRenderSelector = isSupported && filteredAvailableVoices.length > 0;
-
-  const isAudioTranscriptionEnabled = AudioCaptionsService.useIsAudioTranscriptionEnabled();
 
   // Build "Show captions in" language options
   const getCaptionLanguageOptions = (): (MenuOptionItemType | MenuSeparatorItemType)[] => {
-    return getTranslationLanguages()
-      .filter((lang) => allowedCaptionLocales.includes(lang.locale))
+    const languagesByLocale = new Map(
+      getTranslationLanguages()
+        .filter((lang) => allowedCaptionLocales.includes(lang.locale))
+        .map((lang) => [lang.locale, lang]),
+    );
+
+    return Array.from(languagesByLocale.values())
       .map((lang) => ({
         icon: '',
         label: lang.name,
@@ -143,76 +118,6 @@ const AudioCaptionsButton: React.FC<AudioCaptionsButtonProps> = ({
           setUserLocaleProperty(lang.locale, setUserCaptionLocale);
         },
       }));
-  };
-
-  const autoLanguage = AudioCaptionsService.isGladia() ? {
-    icon: '',
-    label: intl.formatMessage(intlMessages.autoDetect),
-    key: 'auto',
-    iconRight: selectedCaptionLocale.current === 'auto' ? 'check' : null,
-    customStyles: (selectedCaptionLocale.current === 'auto') && Styled.SelectedLabel,
-    disabled: !isAudioTranscriptionEnabled,
-    dividerTop: true,
-    onClick: () => {
-      selectedCaptionLocale.current = 'auto';
-      AudioCaptionsService.setSpeechLocale(selectedCaptionLocale.current, setUserCaptionLocale);
-    },
-  } : undefined;
-
-  const getAvailableLocales = () => {
-    let indexToInsertSeparator = -1;
-    const availableVoicesObjectToMenu: (MenuOptionItemType | MenuSeparatorItemType)[] = filteredAvailableVoices
-      .map((availableVoice: string, index: number) => {
-        if (availableVoice === filteredAvailableVoices[0]) {
-          indexToInsertSeparator = index;
-        }
-
-        const label = intlMessages[availableVoice as keyof typeof intlMessages]
-          ? intl.formatMessage(intlMessages[availableVoice as keyof typeof intlMessages])
-          : AudioCaptionsService.getLocaleName(availableVoice);
-
-        return (
-          {
-            icon: '',
-            label,
-            key: availableVoice,
-            iconRight: selectedCaptionLocale.current === availableVoice ? 'check' : null,
-            customStyles: (selectedCaptionLocale.current === availableVoice) && Styled.SelectedLabel,
-            disabled: !isAudioTranscriptionEnabled,
-            dividerTop: !AudioCaptionsService.isGladia() && availableVoice === filteredAvailableVoices[0],
-            onClick: () => {
-              selectedCaptionLocale.current = availableVoice;
-              setUserLocaleProperty(selectedCaptionLocale.current, setUserCaptionLocale);
-            },
-          }
-        );
-      });
-    if (indexToInsertSeparator >= 0) {
-      availableVoicesObjectToMenu.splice(indexToInsertSeparator, 0, {
-        key: 'separator-01',
-        isSeparator: true,
-      });
-    }
-    return [
-      ...availableVoicesObjectToMenu,
-    ];
-  };
-
-  const getAvailableCaptions = () => {
-    return filteredAvailableVoices.map((caption) => {
-      const localeName = knownLocales ? knownLocales.find((l) => l.locale === caption)?.name : 'en';
-
-      return localeName !== '' ? {
-        key: caption,
-        label: localeName,
-        customStyles: (selectedCaptionLocale.current === caption) && Styled.SelectedLabel,
-        iconRight: selectedCaptionLocale.current === caption ? 'check' : null,
-        onClick: () => {
-          selectedCaptionLocale.current = caption;
-          setUserLocaleProperty(selectedCaptionLocale.current, setUserCaptionLocale);
-        },
-      } : null;
-    });
   };
 
   const getAvailableLocalesList = () => {
@@ -230,26 +135,6 @@ const AudioCaptionsButton: React.FC<AudioCaptionsButtonProps> = ({
       },
       ...getCaptionLanguageOptions(),
     ];
-
-    // Add transcription section for audio captions
-    if (shouldRenderChevron) {
-      menuItems.push(
-        {
-          key: 'transcriptionHeader',
-          label: intl.formatMessage(intlMessages.transcription),
-          customStyles: Styled.TitleLabel,
-          disabled: true,
-        },
-        {
-          key: 'separator-transcription',
-          isSeparator: true,
-        },
-      );
-      if (autoLanguage) {
-        menuItems.push(autoLanguage);
-      }
-      menuItems.push(...getAvailableLocales());
-    }
 
     return menuItems.filter((e) => e);
   };
@@ -276,7 +161,7 @@ const AudioCaptionsButton: React.FC<AudioCaptionsButtonProps> = ({
   );
 
   return (
-    shouldRenderChevron || shouldRenderSelector
+    shouldRenderSelector
       ? (
         <Styled.SpanButtonWrapper active={active}>
           <BBBMenu

@@ -817,7 +817,7 @@
     "app.audio.captions.button.transcription": "Transcrição",
     "app.audio.captions.button.transcriptionSettings": "Configurações de transcrição",
     "app.audio.captions.button.autoDetect": "Detectar automaticamente",
-    "app.audio.captions.speech.title": "Transcrição automática",
+    "app.audio.captions.speech.title": "Selecione seu idioma para tradução",
     "app.audio.captions.speech.disabled": "Desativada",
     "app.audio.captions.speech.unsupported": "Seu navegador não permite legendar sua fala, mas você pode ativar a legenda dos outros participantes da sessão.",
     "app.audio.captions.speech.auto": "Detectar automaticamente",

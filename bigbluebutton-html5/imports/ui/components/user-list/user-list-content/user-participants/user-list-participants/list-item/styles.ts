@@ -19,6 +19,7 @@ import {
   userListBg,
   colorSuccess,
   colorDanger,
+  colorGreen600,
   colorOffWhite,
 } from '/imports/ui/stylesheets/styled-components/palette';
 
@@ -449,12 +450,31 @@ const IconRightContainer = styled.div`
   margin: .25rem;  
 `;
 
+const TranslationStatusDot = styled.span<{ pending: boolean }>`
+  position: absolute;
+  left: .125rem;
+  bottom: .125rem;
+  z-index: 3;
+  width: .65rem;
+  height: .65rem;
+  border: 2px solid ${userListBg};
+  border-radius: 50%;
+  background-color: ${({ pending }) => (pending ? '#ff4d4f' : colorGreen600)};
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.3);
+
+  [dir="rtl"] & {
+    left: auto;
+    right: .125rem;
+  }
+`;
+
 export default {
   Avatar,
   Skeleton,
   UserItemContents,
   UserNameContainer,
   UserAdditionalInformationIcon,
+  TranslationStatusDot,
   UserNameSub,
   UserName,
   IconRightContainer,

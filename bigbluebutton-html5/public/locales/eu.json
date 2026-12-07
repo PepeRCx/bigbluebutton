@@ -841,7 +841,7 @@
     "app.audio.captions.button.transcription": "Transkripzioa",
     "app.audio.captions.button.transcriptionSettings": "Transkripzio ezarpenak",
     "app.audio.captions.button.autoDetect": "Automatikoki antzeman",
-    "app.audio.captions.speech.title": "Transkripzio automatikoa",
+    "app.audio.captions.speech.title": "Hautatu itzulpenaren hizkuntza",
     "app.audio.captions.speech.disabled": "Desgaituta",
     "app.audio.captions.speech.unsupported": "Zure nabigatzaileak ez du onartzen hizketa-hautematea. Zure audioa ez da transkribatuko",
     "app.audio.captions.speech.auto": "Automatikoki antzeman",

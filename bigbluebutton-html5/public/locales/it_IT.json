@@ -841,7 +841,7 @@
     "app.audio.captions.button.transcription": "Trascrizione",
     "app.audio.captions.button.transcriptionSettings": "Impostazioni trascrizione",
     "app.audio.captions.button.autoDetect": "Rilevamento automatico",
-    "app.audio.captions.speech.title": "Trascrizione automatica",
+    "app.audio.captions.speech.title": "Seleziona la lingua per la traduzione",
     "app.audio.captions.speech.disabled": "Disabilitata",
     "app.audio.captions.speech.unsupported": "Il tuo browser non supporta il riconoscimento vocale. L'audio non verrà trascritto",
     "app.audio.captions.speech.auto": "Rilevamento automatico",

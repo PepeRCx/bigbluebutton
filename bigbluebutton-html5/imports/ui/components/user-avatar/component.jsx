@@ -18,6 +18,8 @@ const propTypes = {
   avatar: PropTypes.string,
   className: PropTypes.string,
   isSkeleton: PropTypes.bool,
+  whiteboardAccess: PropTypes.bool,
+  translationStatus: PropTypes.oneOf(['pending', 'ready', 'completed']),
 };
 
 const { isChrome, isFirefox, isEdge } = browserInfo;
@@ -37,9 +39,15 @@ const UserAvatar = ({
   noVoice = false,
   whiteboardAccess = false,
   isSkeleton = false,
+  translationStatus,
 }) => {
   const Settings = getSettingsSingletonInstance();
   const { animations } = Settings.application;
+  const translationStatusTitle = {
+    pending: 'Translation in progress',
+    ready: 'Translation ready',
+    completed: 'Translation just completed',
+  }[translationStatus];
 
   return (
     <>
@@ -81,10 +89,18 @@ const UserAvatar = ({
                 {children}
               </Styled.Content>
             )}
+          {translationStatus && (
+            <Styled.TranslationStatusDot
+              $status={translationStatus}
+              data-state={translationStatus}
+              aria-hidden="true"
+              title={translationStatusTitle}
+            />
+          )}
         </Styled.Avatar>
       )}
     </>
-  )
+  );
 };
 
 UserAvatar.propTypes = propTypes;

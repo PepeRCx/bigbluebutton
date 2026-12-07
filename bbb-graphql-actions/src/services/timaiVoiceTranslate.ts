@@ -9,6 +9,7 @@ const SAMPLES_PER_FRAME = (SAMPLE_RATE * FRAME_DURATION_MS) / 1000;
 const FRAME_BYTES = SAMPLES_PER_FRAME * 2;
 const READY_TIMEOUT_MS = 15000;
 const END_TIMEOUT_MS = 30000;
+export const TIMAI_VOICE_UTTERANCE_WINDOW = 256;
 
 interface VoiceMessage {
   type?: string;
@@ -20,7 +21,10 @@ interface VoiceMessage {
 
 export interface TimAIVoiceCallbacks {
   onTranscript: (text: string, sequence: number) => void | Promise<void>;
+  onTranslationStarted: (targetLocale: string, sequence: number) => void | Promise<void>;
+  onTranslationError: (targetLocale: string, sequence: number) => void | Promise<void>;
   onTranslation: (text: string, targetLocale: string, sequence: number) => void | Promise<void>;
+  onTargetClosed: (targetLocale: string) => void | Promise<void>;
   onError: (error: string) => void | Promise<void>;
 }
 
@@ -32,13 +36,19 @@ export interface TimAIVoiceSession {
 
 function reportCallbackError(callbacks: TimAIVoiceCallbacks, error: unknown): void {
   const message = error instanceof Error ? error.message : String(error);
-  void Promise.resolve(callbacks.onError(message)).catch(() => undefined);
+  void Promise.resolve().then(() => callbacks.onError(message)).catch(() => undefined);
+}
+
+interface VoiceUtterance {
+  sequence: number;
+  started: boolean;
+  terminal: boolean;
 }
 
 interface TargetConnection {
   targetLanguage: string;
   socket: WebSocket;
-  sequenceByUtterance: Map<string, number>;
+  utterances: Map<string, VoiceUtterance>;
   currentSequence: number;
   ready: boolean;
   done: boolean;
@@ -70,7 +80,7 @@ function createTargetConnection(
   const connection: TargetConnection = {
     targetLanguage,
     socket,
-    sequenceByUtterance: new Map(),
+    utterances: new Map(),
     currentSequence: 0,
     ready: false,
     done: false,
@@ -81,8 +91,39 @@ function createTargetConnection(
     donePromise,
   };
 
+  let callbackQueue = Promise.resolve();
+  const queueCallback = (callback: () => void | Promise<void>) => {
+    callbackQueue = callbackQueue
+      .then(callback)
+      .catch((error: unknown) => reportCallbackError(callbacks, error));
+  };
+
+  const targetLocale = TIMAI_TO_BBB_LOCALE[targetLanguage];
+  const failUtterance = (utterance: VoiceUtterance) => {
+    if (!utterance.terminal && targetLocale) {
+      queueCallback(() => callbacks.onTranslationError(targetLocale, utterance.sequence));
+    }
+    utterance.terminal = true;
+  };
+
+  const finishTarget = (error?: Error) => {
+    if (connection.done) return;
+    connection.done = true;
+    clearTimeout(readyTimeout);
+    if (!connection.ready) {
+      connection.rejectReady(error || new Error(`Tim AI v2 closed before ready for ${targetLanguage}`));
+    } else if (error) {
+      reportCallbackError(callbacks, error);
+    }
+    connection.utterances.forEach(failUtterance);
+    connection.utterances.clear();
+    if (targetLocale) queueCallback(() => callbacks.onTargetClosed(targetLocale));
+    // Let final/error callbacks already received drain before endStream returns.
+    void callbackQueue.then(connection.resolveDone);
+  };
+
   const readyTimeout = setTimeout(() => {
-    connection.rejectReady(new Error(`Timed out connecting to Tim AI v2 for ${targetLanguage}`));
+    finishTarget(new Error(`Timed out connecting to Tim AI v2 for ${targetLanguage}`));
     socket.terminate();
   }, READY_TIMEOUT_MS);
 
@@ -95,11 +136,14 @@ function createTargetConnection(
   });
 
   socket.on('message', (data) => {
+    if (connection.done) return;
     let message: VoiceMessage;
     try {
       message = JSON.parse(data.toString()) as VoiceMessage;
+      if (!message || typeof message.type !== 'string') throw new Error('Missing message type');
     } catch {
-      reportCallbackError(callbacks, `Invalid Tim AI v2 response for target ${targetLanguage}`);
+      finishTarget(new Error(`Invalid Tim AI v2 response for target ${targetLanguage}`));
+      socket.terminate();
       return;
     }
 
@@ -113,60 +157,54 @@ function createTargetConnection(
     }
 
     if (message.type === 'error') {
-      const error = message.message || `Tim AI v2 failed for target ${targetLanguage}`;
-      if (!connection.ready) {
-        clearTimeout(readyTimeout);
-        connection.rejectReady(new Error(error));
-      } else {
-        reportCallbackError(callbacks, error);
-      }
-      return;
-    }
-
-    if (message.type === 'transcript' && message.is_final && message.utterance_id && message.text) {
-      connection.currentSequence += 1;
-      connection.sequenceByUtterance.set(message.utterance_id, connection.currentSequence);
-      void Promise.resolve(callbacks.onTranscript(message.text, connection.currentSequence))
-        .catch((error: unknown) => reportCallbackError(callbacks, error));
-      return;
-    }
-
-    if (message.type === 'translation' && message.is_final && message.utterance_id && message.text) {
-      const sequence = connection.sequenceByUtterance.get(message.utterance_id);
-      const targetLocale = TIMAI_TO_BBB_LOCALE[targetLanguage];
-      if (sequence !== undefined && targetLocale) {
-        void Promise.resolve(callbacks.onTranslation(message.text, targetLocale, sequence))
-          .catch((error: unknown) => reportCallbackError(callbacks, error));
-      }
-      connection.sequenceByUtterance.delete(message.utterance_id);
+      finishTarget(new Error(message.message || `Tim AI v2 failed for target ${targetLanguage}`));
+      socket.terminate();
       return;
     }
 
     if (message.type === 'done') {
-      connection.done = true;
-      connection.resolveDone();
+      finishTarget();
+      return;
+    }
+
+    const { utterance_id: utteranceId, text } = message;
+    if (!connection.ready || !utteranceId) return;
+    const utterance = connection.utterances.get(utteranceId);
+    if (message.type === 'transcript' && message.is_final && typeof text === 'string' && text.trim()) {
+      if (utterance) return; // Keep recent terminal IDs too, so a replay cannot reopen them.
+      const sequence = ++connection.currentSequence;
+      connection.utterances.set(utteranceId, { sequence, started: false, terminal: false });
+      if (connection.utterances.size > TIMAI_VOICE_UTTERANCE_WINDOW) {
+        const oldest = connection.utterances.entries().next().value;
+        if (oldest) {
+          const [id, record] = oldest;
+          failUtterance(record);
+          connection.utterances.delete(id);
+        }
+      }
+      queueCallback(() => callbacks.onTranscript(text, sequence));
+      return;
+    }
+
+    if (!targetLocale || !utterance || utterance.terminal) return;
+    if (message.type === 'translation_started' && !utterance.started) {
+      utterance.started = true;
+      queueCallback(() => callbacks.onTranslationStarted(targetLocale, utterance.sequence));
+    } else if (message.type === 'translation_error' || (message.type === 'translation' && message.is_final)) {
+      if (message.type === 'translation' && typeof text === 'string' && text.trim()) {
+        utterance.terminal = true;
+        queueCallback(() => callbacks.onTranslation(text, targetLocale, utterance.sequence));
+      } else {
+        failUtterance(utterance);
+      }
     }
   });
 
   socket.on('error', (error) => {
-    clearTimeout(readyTimeout);
-    if (!connection.ready) {
-      connection.rejectReady(error);
-    } else {
-      reportCallbackError(callbacks, error);
-    }
+    finishTarget(error);
+    socket.terminate();
   });
-
-  socket.on('close', () => {
-    clearTimeout(readyTimeout);
-    if (!connection.ready) {
-      connection.rejectReady(new Error(`Tim AI v2 closed before ready for ${targetLanguage}`));
-    }
-    if (!connection.done) {
-      connection.done = true;
-      connection.resolveDone();
-    }
-  });
+  socket.on('close', () => finishTarget());
 
   return connection;
 }
@@ -193,21 +231,32 @@ export async function createTimAIVoiceSession(
     createTargetConnection(sourceLanguage, target, callbacks));
 
   try {
-    await Promise.all(connections.map(({ readyPromise }) => readyPromise));
+    const readiness = await Promise.allSettled(connections.map(({ readyPromise }) => readyPromise));
+    if (!connections.some(({ ready, done }) => ready && !done)) {
+      const failed = readiness.find((result) => result.status === 'rejected');
+      if (failed?.status === 'rejected') throw failed.reason;
+      throw new Error('All Tim AI v2 targets closed during startup');
+    }
   } catch (error) {
     connections.forEach(({ socket }) => socket.terminate());
     throw error;
   }
 
-  const encoder = new OpusEncoder(SAMPLE_RATE, 1);
+  let encoder: OpusEncoder;
+  try {
+    encoder = new OpusEncoder(SAMPLE_RATE, 1);
+  } catch (error) {
+    connections.forEach(({ socket }) => socket.terminate());
+    throw error;
+  }
   let pendingPcm = Buffer.alloc(0);
   let stopped = false;
 
   const sendPcmFrame = (pcmFrame: Buffer) => {
     try {
       const opusPacket = encoder.encode(pcmFrame);
-      connections.forEach(({ socket, ready }) => {
-        if (ready && socket.readyState === WebSocket.OPEN) {
+      connections.forEach(({ socket, ready, done }) => {
+        if (ready && !done && socket.readyState === WebSocket.OPEN) {
           socket.send(opusPacket);
         }
       });
@@ -248,25 +297,27 @@ export async function createTimAIVoiceSession(
       sendPendingFrames(true);
       stopped = true;
 
-      connections.forEach(({ socket }) => {
-        if (socket.readyState === WebSocket.OPEN) {
-          socket.send(JSON.stringify({ type: 'end' }));
-        }
-      });
+      let timeout: ReturnType<typeof setTimeout> | undefined;
+      try {
+        connections.forEach(({ socket, done }) => {
+          if (!done && socket.readyState === WebSocket.OPEN) {
+            socket.send(JSON.stringify({ type: 'end' }));
+          }
+        });
 
-      await Promise.race([
-        Promise.all(connections.map(({ donePromise }) => donePromise)),
-        new Promise<void>((resolve) => setTimeout(resolve, END_TIMEOUT_MS)),
-      ]);
-      connections.forEach(({ socket }) => socket.close());
+        await Promise.race([
+          Promise.all(connections.map(({ donePromise }) => donePromise)),
+          new Promise<void>((resolve) => { timeout = setTimeout(resolve, END_TIMEOUT_MS); }),
+        ]);
+      } finally {
+        clearTimeout(timeout);
+        connections.forEach(({ socket }) => socket.terminate());
+      }
     },
 
     stop: () => {
-      if (stopped) {
-        return;
-      }
       stopped = true;
-      connections.forEach(({ socket }) => socket.close());
+      connections.forEach(({ socket }) => socket.terminate());
     },
   };
 }

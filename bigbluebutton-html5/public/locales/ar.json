@@ -841,7 +841,7 @@
     "app.audio.captions.button.transcription": "النسخ",
     "app.audio.captions.button.transcriptionSettings": "إعدادات النسخ",
     "app.audio.captions.button.autoDetect": "الكشف التلقائي",
-    "app.audio.captions.speech.title": "النسخ التلقائي",
+    "app.audio.captions.speech.title": "اختر لغتك للترجمة",
     "app.audio.captions.speech.disabled": "معطل",
     "app.audio.captions.speech.unsupported": "متصفحك لا يدعم خاصية التعرف على الكلام. لن يتم نسخ صوتك",
     "app.audio.captions.speech.auto": "الكشف التلقائي",

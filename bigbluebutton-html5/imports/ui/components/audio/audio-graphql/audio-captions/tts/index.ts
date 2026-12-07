@@ -4,5 +4,6 @@ export {
   stopTTSAudio,
   setOriginalSpeakerMuted,
   isTTSPlaying,
+  isTimAITranslationTTSPlaying,
   checkTTSAvailability,
 } from './service';

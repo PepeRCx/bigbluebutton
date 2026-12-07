@@ -22,6 +22,11 @@ const getTTSEndpoint = (): string => {
   return '/tts';
 };
 
+export const usesTimAIPlayback = (): boolean => {
+  const settings = window.meetingClientSettings?.public?.app?.audioCaptions;
+  return (settings?.translation?.provider ?? settings?.provider) === 'tim-ai';
+};
+
 interface TTSResponse {
   success: boolean;
   audio?: string;
@@ -29,17 +34,33 @@ interface TTSResponse {
   error?: string;
 }
 
+type PlaybackOutcome = 'ended' | 'failed' | 'cancelled';
+
 interface TTSQueueItem {
   text: string;
   locale: string;
-  resolve: (success: boolean) => void;
+  isTimAITranslation: boolean;
+  userId: string;
+  resolve: (outcome: PlaybackOutcome) => void;
 }
 
 // Audio playback state
-let currentAudioSource: AudioBufferSourceNode | null = null;
+let activeItemController: AbortController | null = null;
 let audioContext: AudioContext | null = null;
 let isPlaying = false;
-let ttsQueue: TTSQueueItem[] = [];
+let isTimAITranslationPlaying = false;
+let timAITranslationPlayingUserId: string | null = null;
+
+const setTimAITranslationPlaying = (playing: boolean, userId: string | null = null): void => {
+  const nextUserId = playing ? userId : null;
+  if (isTimAITranslationPlaying === playing && timAITranslationPlayingUserId === nextUserId) return;
+  isTimAITranslationPlaying = playing;
+  timAITranslationPlayingUserId = nextUserId;
+  window.dispatchEvent(new CustomEvent('timaiTranslationPlaybackStateChanged', {
+    detail: { isPlaying: playing, userId: nextUserId },
+  }));
+};
+const ttsQueue: TTSQueueItem[] = [];
 let playbackSessionId = 0;
 let activeProcessingSessionId: number | null = null;
 
@@ -60,10 +81,6 @@ const getAudioContext = (): AudioContext => {
   return audioContext;
 };
 
-const resolveQueuedItems = (items: TTSQueueItem[], success: boolean): void => {
-  items.forEach((item) => item.resolve(success));
-};
-
 const restoreOriginalSpeakerVolumeIfIdle = (): void => {
   if (!isPlaying && ttsQueue.length === 0 && activeProcessingSessionId === null) {
     setOriginalSpeakerVolumeValue(currentOriginalSpeakerVolume);
@@ -76,21 +93,15 @@ const restoreOriginalSpeakerVolumeIfIdle = (): void => {
 export const stopTTSAudio = (): void => {
   playbackSessionId += 1;
   activeProcessingSessionId = null;
-  if (currentAudioSource) {
-    try {
-      currentAudioSource.stop();
-      currentAudioSource.disconnect();
-    } catch (e) {
-      // Ignore errors if already stopped
-    }
-    currentAudioSource = null;
-  }
+  activeItemController?.abort();
+  activeItemController = null;
   isPlaying = false;
+  setTimAITranslationPlaying(false);
 };
 
 export const clearTTSQueue = (): void => {
   const pendingItems = ttsQueue.splice(0);
-  resolveQueuedItems(pendingItems, false);
+  pendingItems.forEach((item) => item.resolve('cancelled'));
   restoreOriginalSpeakerVolumeIfIdle();
 };
 
@@ -100,7 +111,7 @@ export const clearTTSQueue = (): void => {
 const base64ToArrayBuffer = (base64: string): ArrayBuffer => {
   const binaryString = atob(base64);
   const bytes = new Uint8Array(binaryString.length);
-  for (let i = 0; i < binaryString.length; i++) {
+  for (let i = 0; i < binaryString.length; i += 1) {
     bytes[i] = binaryString.charCodeAt(i);
   }
   return bytes.buffer;
@@ -179,18 +190,30 @@ export const restoreOriginalSpeakerVolume = (): void => {
 const TTS_REQUEST_TIMEOUT_MS = 30_000;
 const TTS_RETRY_INITIAL_DELAY_MS = 1_000;
 const TTS_RETRY_MAX_DELAY_MS = 30_000;
+// Bound TIM-AI work even if synthesis keeps retrying or autoplay never resumes.
+const TIMAI_ITEM_TIMEOUT_MS = 60_000;
 
-const waitForRetry = (delayMs: number): Promise<void> => new Promise((resolve) => {
-  setTimeout(resolve, delayMs);
+const waitForRetry = (delayMs: number, signal: AbortSignal): Promise<void> => new Promise((resolve) => {
+  if (signal.aborted) {
+    resolve();
+    return;
+  }
+  const finish = () => {
+    clearTimeout(timer);
+    signal.removeEventListener('abort', finish);
+    resolve();
+  };
+  const timer = setTimeout(finish, delayMs);
+  signal.addEventListener('abort', finish, { once: true });
 });
 
 const fetchTTSAudio = async (
   text: string,
   locale: string,
-  sessionId: number,
+  signal: AbortSignal,
   attempt = 0,
 ): Promise<ArrayBuffer | null> => {
-  if (sessionId !== playbackSessionId) {
+  if (signal.aborted) {
     return null;
   }
 
@@ -198,7 +221,9 @@ const fetchTTSAudio = async (
   let retryable = false;
   let failureDetail = '';
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), TTS_REQUEST_TIMEOUT_MS);
+  const abort = () => controller.abort();
+  signal.addEventListener('abort', abort, { once: true });
+  const timeout = setTimeout(abort, TTS_REQUEST_TIMEOUT_MS);
 
   try {
     const response = await fetch(endpoint, {
@@ -232,7 +257,10 @@ const fetchTTSAudio = async (
     retryable = true;
   } finally {
     clearTimeout(timeout);
+    signal.removeEventListener('abort', abort);
   }
+
+  if (signal.aborted) return null;
 
   logger.error({
     logCode: 'tts_fetch_error',
@@ -244,13 +272,13 @@ const fetchTTSAudio = async (
     },
   }, retryable ? 'TTS request failed; retrying queued caption' : 'TTS request failed permanently');
 
-  if (!retryable || sessionId !== playbackSessionId) {
+  if (!retryable) {
     return null;
   }
 
   const delayMs = Math.min(TTS_RETRY_INITIAL_DELAY_MS * (2 ** attempt), TTS_RETRY_MAX_DELAY_MS);
-  await waitForRetry(delayMs);
-  return fetchTTSAudio(text, locale, sessionId, attempt + 1);
+  await waitForRetry(delayMs, signal);
+  return fetchTTSAudio(text, locale, signal, attempt + 1);
 };
 
 /**
@@ -258,7 +286,9 @@ const fetchTTSAudio = async (
  */
 const playAudioBuffer = async (
   audioBuffer: ArrayBuffer,
-  sessionId: number,
+  signal: AbortSignal,
+  isTimAITranslation: boolean,
+  userId: string,
 ): Promise<boolean> => {
   const ctx = getAudioContext();
 
@@ -267,11 +297,9 @@ const playAudioBuffer = async (
     await ctx.resume();
   }
 
-  // Decode audio data
+  if (signal.aborted) return false;
   const decodedAudio = await ctx.decodeAudioData(audioBuffer);
-  if (sessionId !== playbackSessionId) {
-    return false;
-  }
+  if (signal.aborted) return false;
 
   // Create GainNode for volume control if needed
   if (!ttsGainNode || ttsGainNode.context !== ctx) {
@@ -285,20 +313,38 @@ const playAudioBuffer = async (
   source.buffer = decodedAudio;
   source.connect(ttsGainNode);
 
-  // Track playback state
-  currentAudioSource = source;
-  isPlaying = true;
-
-  return new Promise<boolean>((resolve) => {
-    source.onended = () => {
+  return new Promise<boolean>((resolve, reject) => {
+    const cleanup = () => {
+      source.onended = null;
+      signal.removeEventListener('abort', cancel);
+      source.disconnect();
       isPlaying = false;
-      if (currentAudioSource === source) {
-        currentAudioSource = null;
-      }
-      resolve(sessionId === playbackSessionId);
+      setTimAITranslationPlaying(false);
     };
-
-    source.start(0);
+    const cancel = () => {
+      // Detach first: Web Audio can emit `ended` even for an explicit stop.
+      cleanup();
+      try {
+        source.stop();
+      } catch {
+        // The context may have already stopped the source.
+      }
+      resolve(false);
+    };
+    source.onended = () => {
+      const ended = !signal.aborted;
+      cleanup();
+      resolve(ended);
+    };
+    try {
+      source.start(0);
+      signal.addEventListener('abort', cancel, { once: true });
+      isPlaying = true;
+      setTimAITranslationPlaying(isTimAITranslation, isTimAITranslation ? userId : null);
+    } catch (error) {
+      cleanup();
+      reject(error);
+    }
   });
 };
 
@@ -310,27 +356,44 @@ const processQueue = async (sessionId: number): Promise<void> => {
       break;
     }
 
-    const audioBuffer = await fetchTTSAudio(item.text, item.locale, sessionId);
+    const controller = new AbortController();
+    const { signal } = controller;
+    activeItemController = controller;
+    // Same-language speech shares this queue and must not block tracked playback indefinitely.
+    const bounded = item.isTimAITranslation || usesTimAIPlayback();
+    const timeout = bounded ? setTimeout(() => controller.abort(), TIMAI_ITEM_TIMEOUT_MS) : undefined;
+    let onAbort: () => void = () => {};
+    const aborted = new Promise<false>((resolve) => {
+      onAbort = () => resolve(false);
+      signal.addEventListener('abort', onAbort, { once: true });
+    });
+    const play = async () => {
+      const buffer = await fetchTTSAudio(item.text, item.locale, signal);
+      if (!buffer || signal.aborted) return false;
+      return playAudioBuffer(buffer, signal, item.isTimAITranslation, item.userId);
+    };
 
-    if (sessionId !== playbackSessionId) {
-      item.resolve(false);
-      break;
-    }
-
-    if (!audioBuffer) {
-      item.resolve(false);
-      continue;
-    }
-
+    let ended = false;
     try {
-      const played = await playAudioBuffer(audioBuffer, sessionId);
-      item.resolve(played && sessionId === playbackSessionId);
+      // Playback must stay sequential, even if resume() or decoding is still pending on cancel.
+      // eslint-disable-next-line no-await-in-loop
+      ended = await Promise.race([play(), aborted]);
     } catch (error) {
-      logger.error({
-        logCode: 'tts_play_error',
-        extraInfo: { errorMessage: (error as Error).message },
-      }, 'Failed to play TTS audio');
-      item.resolve(false);
+      if (!signal.aborted) {
+        logger.error({
+          logCode: 'tts_play_error',
+          extraInfo: { errorMessage: (error as Error).message },
+        }, 'Failed to play TTS audio');
+      }
+    } finally {
+      clearTimeout(timeout);
+      signal.removeEventListener('abort', onAbort);
+      if (activeItemController === controller) activeItemController = null;
+    }
+    if (sessionId !== playbackSessionId) {
+      item.resolve('cancelled');
+    } else {
+      item.resolve(ended ? 'ended' : 'failed');
     }
   }
 
@@ -354,16 +417,23 @@ const startQueueProcessing = (): void => {
   const sessionId = playbackSessionId;
   activeProcessingSessionId = sessionId;
 
-  void processQueue(sessionId);
+  processQueue(sessionId).catch((error: unknown) => {
+    logger.error({ logCode: 'tts_queue_error' }, `Failed to process TTS queue: ${String(error)}`);
+  });
 };
 
 /**
  * Main function to speak text using TTS
  * Handles queueing, muting original speaker, and playback
  */
-export const speakText = async (text: string, locale: string): Promise<boolean> => {
+const queueSpeech = async (
+  text: string,
+  locale: string,
+  isTimAITranslation: boolean,
+  userId: string,
+): Promise<PlaybackOutcome> => {
   if (!text.trim()) {
-    return false;
+    return 'failed';
   }
 
   logger.info({
@@ -373,15 +443,17 @@ export const speakText = async (text: string, locale: string): Promise<boolean> 
 
   setOriginalSpeakerMuted(true);
 
-  return new Promise<boolean>((resolve) => {
+  return new Promise<PlaybackOutcome>((resolve) => {
     ttsQueue.push({
       text,
       locale,
-      resolve: (success) => {
-        if (success) {
-          logger.info({ logCode: 'tts_speak_success' }, 'TTS audio playing');
+      isTimAITranslation,
+      userId,
+      resolve: (outcome) => {
+        if (outcome === 'ended') {
+          logger.info({ logCode: 'tts_speak_success' }, 'TTS audio completed');
         }
-        resolve(success);
+        resolve(outcome);
       },
     });
 
@@ -390,9 +462,27 @@ export const speakText = async (text: string, locale: string): Promise<boolean> 
 };
 
 /**
+ * Legacy live-caption callers only need to know whether playback completed.
+ */
+export const speakText = async (
+  text: string,
+  locale: string,
+  isTimAITranslation = false,
+  userId = '',
+): Promise<boolean> => (await queueSpeech(text, locale, isTimAITranslation, userId)) === 'ended';
+
+export const speakTimAITranslation = (
+  text: string,
+  locale: string,
+  speakerId: string,
+): Promise<PlaybackOutcome> => queueSpeech(text, locale, true, speakerId);
+
+/**
  * Checks if TTS is currently playing
  */
 export const isTTSPlaying = (): boolean => isPlaying || ttsQueue.length > 0;
+
+export const isTimAITranslationTTSPlaying = (): boolean => isTimAITranslationPlaying;
 
 /**
  * Checks if TTS service is available
