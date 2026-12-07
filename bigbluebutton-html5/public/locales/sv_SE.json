@@ -715,7 +715,7 @@
     "app.audio.captions.button.language": "Språk",
     "app.audio.captions.button.transcription": "Transkription",
     "app.audio.captions.button.transcriptionSettings": "Transkriptionsinställningar",
-    "app.audio.captions.speech.title": "Automatisk transkription",
+    "app.audio.captions.speech.title": "Välj språk för översättning",
     "app.audio.captions.speech.disabled": "Inaktiverad",
     "app.audio.captions.speech.unsupported": "Din webbläsare stöder inte taligenkänning. Ditt ljud kommer inte att transkriberas",
     "app.audio.captions.select.de-DE": "Tysk",

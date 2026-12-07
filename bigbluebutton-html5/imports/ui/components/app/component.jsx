@@ -16,6 +16,7 @@ import AudioContainer from '../audio/container';
 import BannerBarContainer from '/imports/ui/components/banner-bar/container';
 import ManyWebcamsNotifier from '/imports/ui/components/video-provider/many-users-notify/container';
 import AudioCaptionsSpeechContainer from '/imports/ui/components/audio/audio-graphql/audio-captions/speech/component';
+
 import UploaderContainer from '/imports/ui/components/presentation/presentation-uploader/container';
 import ScreenReaderAlertContainer from '../screenreader-alert/container';
 import ScreenReaderAlertAdapter from '../screenreader-alert/adapter';
@@ -400,6 +401,7 @@ class App extends Component {
               />
             ) : null}
           <AudioCaptionsSpeechContainer />
+
           {this.renderAudioCaptions()}
           { (
             !hideNotificationToasts

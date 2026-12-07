@@ -839,7 +839,7 @@
     "app.audio.captions.button.transcription": "Přepis",
     "app.audio.captions.button.transcriptionSettings": "Volby přepisu",
     "app.audio.captions.button.autoDetect": "Automatická detekce",
-    "app.audio.captions.speech.title": "Automatický přepis",
+    "app.audio.captions.speech.title": "Vyberte jazyk překladu",
     "app.audio.captions.speech.disabled": "Zakázáno",
     "app.audio.captions.speech.unsupported": "Váš prohlížeč nepodporuje rozpoznávání řeči. Váš zvuk nebude přepsán.",
     "app.audio.captions.speech.auto": "Automatická detekce",

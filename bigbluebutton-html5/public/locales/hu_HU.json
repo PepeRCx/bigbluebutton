@@ -839,7 +839,7 @@
     "app.audio.captions.button.transcription": "Átírás",
     "app.audio.captions.button.transcriptionSettings": "Átírás beállításai",
     "app.audio.captions.button.autoDetect": "Automatikus érzékelés",
-    "app.audio.captions.speech.title": "Automatikus átírása",
+    "app.audio.captions.speech.title": "Válaszd ki a fordítás nyelvét",
     "app.audio.captions.speech.disabled": "Kikapcsolva",
     "app.audio.captions.speech.unsupported": "A böngésződ nem támogatja a beszédfelismerést. A hanganyag nem lesz átírva",
     "app.audio.captions.speech.auto": "Automatikus érzékelés",

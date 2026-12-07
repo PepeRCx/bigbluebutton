@@ -808,7 +808,7 @@
     "app.audio.captions.button.transcription": "Transkrypcja",
     "app.audio.captions.button.transcriptionSettings": "Ustawienia transkrypcji",
     "app.audio.captions.button.autoDetect": "Wykrywaj automatycznie",
-    "app.audio.captions.speech.title": "Transkrypcja automatyczna",
+    "app.audio.captions.speech.title": "Wybierz język tłumaczenia",
     "app.audio.captions.speech.disabled": "Wyłączona",
     "app.audio.captions.speech.unsupported": "Przeglądarka nie obsługuje rozpoznawania mowy. Dźwięk nie będzie transkrybowany",
     "app.audio.captions.speech.auto": "Wykrywaj automatycznie",

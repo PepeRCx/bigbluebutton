@@ -715,7 +715,7 @@
     "app.audio.captions.button.language": "Dil",
     "app.audio.captions.button.transcription": "Yazıya dökme",
     "app.audio.captions.button.transcriptionSettings": "Transcription settings",
-    "app.audio.captions.speech.title": "Otomatik yazıya dökme",
+    "app.audio.captions.speech.title": "Çeviri için dilinizi seçin",
     "app.audio.captions.speech.disabled": "Devre dışı",
     "app.audio.captions.speech.unsupported": "Web tarayıcınız konuşma tanıma özelliğini desteklemiyor. Sesiniz yazıya dökülemeyecek",
     "app.audio.captions.select.de-DE": "Almanca",

@@ -1,0 +1,18 @@
+table:
+  name: v_timai_translation_status
+  schema: public
+configuration:
+  custom_name: timai_translation_status
+select_permissions:
+  - role: bbb_client
+    permission:
+      columns:
+        - listenerId
+        - locale
+        - state
+        - updatedAt
+        - expiresAt
+        - utteranceId
+      filter:
+        meetingId:
+          _eq: X-Hasura-MeetingId

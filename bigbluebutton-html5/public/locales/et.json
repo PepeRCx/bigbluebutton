@@ -841,7 +841,7 @@
     "app.audio.captions.button.transcription": "Transkriptsioon",
     "app.audio.captions.button.transcriptionSettings": "Transkriptsiooni sätted",
     "app.audio.captions.button.autoDetect": "Automaattuvastus",
-    "app.audio.captions.speech.title": "Automaattranskriptsioon",
+    "app.audio.captions.speech.title": "Vali tõlke keel",
     "app.audio.captions.speech.disabled": "Keelatud",
     "app.audio.captions.speech.unsupported": "See brauser ei toeta kõnetuvastust. Sinu audiot ei transkribeerita.",
     "app.audio.captions.speech.auto": "Automaattuvastus",

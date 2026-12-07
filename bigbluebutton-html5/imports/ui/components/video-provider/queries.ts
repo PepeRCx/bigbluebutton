@@ -15,6 +15,7 @@ export const VIDEO_STREAMS_SUBSCRIPTION = gql`
       user {
         name
         userId
+        captionLocale
         nameSortable
         pinned
         away
@@ -83,6 +84,7 @@ export const GRID_USERS_SUBSCRIPTION = gql`
     ) {
       name
       userId
+      captionLocale
       nameSortable
       pinned
       away

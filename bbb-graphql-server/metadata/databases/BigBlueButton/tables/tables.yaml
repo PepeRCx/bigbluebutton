@@ -50,6 +50,8 @@
 - "!include public_v_sharedNotes.yaml"
 - "!include public_v_sharedNotes_diff.yaml"
 - "!include public_v_sharedNotes_session.yaml"
+- "!include public_v_timai_playback.yaml"
+- "!include public_v_timai_translation_status.yaml"
 - "!include public_v_timer.yaml"
 - "!include public_v_user.yaml"
 - "!include public_v_user_audioGroup.yaml"

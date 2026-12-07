@@ -9,6 +9,7 @@ import {
   colorDanger,
   webcamPlaceholderBorder,
   webcamTalkingBackgroundColor,
+  colorSuccess,
 } from '/imports/ui/stylesheets/styled-components/palette';
 import { TextElipsis } from '/imports/ui/stylesheets/styled-components/placeholders';
 import { UserCameraButtonsContainerWrapperProps } from './types'
@@ -173,6 +174,20 @@ const Video = styled.video<{
   `}
 `;
 
+const TranslationStatusDot = styled.span<{ pending: boolean }>`
+  position: absolute;
+  left: .5rem;
+  bottom: min(2.25rem, 25%);
+  z-index: 4;
+  width: .8rem;
+  height: .8rem;
+  border: 2px solid ${colorWhite};
+  border-radius: 50%;
+  background-color: ${({ pending }) => (pending ? colorDanger : colorSuccess)};
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, .55);
+  pointer-events: none;
+`;
+
 const VideoDisabled = styled.div`
   color: white;
   width: 100%;
@@ -269,6 +284,7 @@ export default {
   Content,
   UserCameraButtonsContainerWrapper,
   WebcamConnecting,
+  TranslationStatusDot,
   LoadingText,
   VideoContainer,
   Video,
