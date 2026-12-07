@@ -840,7 +840,7 @@
     "app.audio.captions.button.transcription": "Թելադրում",
     "app.audio.captions.button.transcriptionSettings": "Թելադրման կարգավորումներ",
     "app.audio.captions.button.autoDetect": "Ավտոմատ հայտնաբերում",
-    "app.audio.captions.speech.title": "Ավտոմատ թելադրում",
+    "app.audio.captions.speech.title": "Ընտրեք թարգմանության լեզուն",
     "app.audio.captions.speech.disabled": "Չեղարկված է",
     "app.audio.captions.speech.unsupported": "Ձեր բրաուզերը չի թույլատրում ձայնի ճանաչումը։ Ձեր ձայնը չի թելադրվի",
     "app.audio.captions.speech.auto": "Ավտոմատ հայտնաբերում",
