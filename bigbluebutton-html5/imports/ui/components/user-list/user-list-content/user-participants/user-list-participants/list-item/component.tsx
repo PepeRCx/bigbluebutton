@@ -19,8 +19,10 @@ import { useIsReactionsEnabled } from '/imports/ui/services/features';
 import useWhoIsTalking from '/imports/ui/core/hooks/useWhoIsTalking';
 import useWhoIsUnmuted from '/imports/ui/core/hooks/useWhoIsUnmuted';
 import { getSettingsSingletonInstance } from '/imports/ui/services/settings';
-import { TimAITranslationStatusContext } from '/imports/ui/components/audio/audio-graphql/audio-captions/translationStatus';
-import AudioCaptionsService from '/imports/ui/components/audio/audio-graphql/audio-captions/service';
+import {
+  translationStatusMessages,
+  useTimAITranslationStatus,
+} from '/imports/ui/components/audio/audio-graphql/audio-captions/translationStatus';
 
 const messages = defineMessages({
   moderator: {
@@ -51,14 +53,7 @@ const messages = defineMessages({
     id: 'app.userList.you',
     description: 'Text for identifying your user',
   },
-  translationInProgress: {
-    id: 'app.audio.captions.translation.inProgress',
-    description: 'Accessible label for a speaker whose Tim AI translation is in progress',
-  },
-  translationReady: {
-    id: 'app.audio.captions.translation.ready',
-    description: 'Accessible label for a speaker whose Tim AI translation is ready',
-  },
+
 });
 
 const { isChrome, isFirefox, isEdge } = browserInfo;
@@ -113,10 +108,7 @@ const UserListItem: React.FC<UserListItemProps> = ({ user, lockSettings, index }
   }
 
   const intl = useIntl();
-  const translationStatuses = useContext(TimAITranslationStatusContext);
-  const translationStatus = AudioCaptionsService.isTimAi()
-    ? translationStatuses.get(user.userId) ?? 'completed'
-    : undefined;
+  const translationStatus = useTimAITranslationStatus(user.userId, user.captionLocale);
   const { data: talkingUsers } = useWhoIsTalking();
   const { data: unmutedUsers } = useWhoIsUnmuted();
   const voiceUser = {
@@ -263,6 +255,14 @@ const UserListItem: React.FC<UserListItemProps> = ({ user, lockSettings, index }
         isEdge={isEdge}
       >
         {avatarContent}
+        {translationStatus && (
+          <Styled.TranslationStatusDot
+            pending={translationStatus === 'pending' || translationStatus === 'failed'}
+            role="status"
+            aria-live="polite"
+            aria-label={`${user.name}: ${intl.formatMessage(translationStatusMessages[translationStatus])}`}
+          />
+        )}
       </Styled.Avatar>
       <Styled.UserNameContainer>
         <Styled.UserName>
@@ -277,16 +277,7 @@ const UserListItem: React.FC<UserListItemProps> = ({ user, lockSettings, index }
         </Styled.UserNameSub>
       </Styled.UserNameContainer>
       {renderUserListItemIconsFromPlugin(userItemsFromPlugin)}
-      {translationStatus && (
-        <Styled.TranslationStatusDot
-          playing={translationStatus === 'ready'}
-          role="status"
-          aria-live="polite"
-          aria-label={`${user.name}: ${intl.formatMessage(
-            translationStatus === 'pending' ? messages.translationInProgress : messages.translationReady,
-          )}`}
-        />
-      )}
+
     </Styled.UserItemContents>
   );
 };
