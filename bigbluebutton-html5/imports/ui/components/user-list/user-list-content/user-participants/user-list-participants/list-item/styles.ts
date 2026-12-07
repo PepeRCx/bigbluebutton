@@ -450,16 +450,22 @@ const IconRightContainer = styled.div`
   margin: .25rem;  
 `;
 
-const TranslationStatusDot = styled.span<{ playing: boolean }>`
-  align-self: center;
-  flex: 0 0 auto;
-  width: 0.8rem;
-  height: 0.8rem;
-  margin: 0 0.35rem;
+const TranslationStatusDot = styled.span<{ pending: boolean }>`
+  position: absolute;
+  left: .125rem;
+  bottom: .125rem;
+  z-index: 3;
+  width: .65rem;
+  height: .65rem;
   border: 2px solid ${userListBg};
   border-radius: 50%;
-  background-color: ${({ playing }) => (playing ? '#ff4d4f' : colorGreen600)};
+  background-color: ${({ pending }) => (pending ? '#ff4d4f' : colorGreen600)};
   box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.3);
+
+  [dir="rtl"] & {
+    left: auto;
+    right: .125rem;
+  }
 `;
 
 export default {
