@@ -841,7 +841,7 @@
     "app.audio.captions.button.transcription": "文字起こし",
     "app.audio.captions.button.transcriptionSettings": "文字起こし設定",
     "app.audio.captions.button.autoDetect": "自動検出",
-    "app.audio.captions.speech.title": "自動文字起こし",
+    "app.audio.captions.speech.title": "翻訳する言語を選択",
     "app.audio.captions.speech.disabled": "無効",
     "app.audio.captions.speech.unsupported": "お使いのブラウザは音声認識をサポートしていないため、自動書き起こし機能は使用できません。",
     "app.audio.captions.speech.auto": "自動検出",

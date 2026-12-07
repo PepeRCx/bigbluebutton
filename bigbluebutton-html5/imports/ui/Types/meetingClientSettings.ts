@@ -129,6 +129,20 @@ export interface AudioCaptions {
   mobile: boolean
   provider: string
   language: Language
+  translation?: {
+    enabled: boolean
+    provider?: string
+    defaultEnabled?: boolean
+    supportedLanguages: Array<{
+      locale: string
+      name: string
+      azureCode?: string
+    }>
+  }
+  tts?: {
+    enabled: boolean
+    provider: string
+  }
 }
 
 export interface Language {

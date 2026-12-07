@@ -98,28 +98,26 @@ const VideoListContainer: React.FC<VideoListContainerProps> = (props) => {
     });
   }
 
+  if (!streams.length) return null;
+
   return (
-    !streams.length
-      ? null
-      : (
-        <VideoList
-          pluginUserCameraHelperPerPosition={pluginUserCameraHelperPerPosition}
-          layoutType={layoutType}
-          setUserCamerasRequestedFromPlugin={setUserCamerasRequestedFromPlugin}
-          layoutContextDispatch={layoutContextDispatch}
-          numberOfPages={numberOfPages}
-          currentVideoPageIndex={currentVideoPageIndex}
-          cameraDock={cameraDock}
-          focusedId={focusedId}
-          handleVideoFocus={handleVideoFocus}
-          isGridEnabled={isGridEnabled}
-          overflowCount={overflowCount}
-          streams={streams}
-          onVideoItemMount={onVideoItemMount}
-          onVideoItemUnmount={onVideoItemUnmount}
-          onVirtualBgDrop={onVirtualBgDrop}
-        />
-      )
+    <VideoList
+      pluginUserCameraHelperPerPosition={pluginUserCameraHelperPerPosition}
+      layoutType={layoutType}
+      setUserCamerasRequestedFromPlugin={setUserCamerasRequestedFromPlugin}
+      layoutContextDispatch={layoutContextDispatch}
+      numberOfPages={numberOfPages}
+      currentVideoPageIndex={currentVideoPageIndex}
+      cameraDock={cameraDock}
+      focusedId={focusedId}
+      handleVideoFocus={handleVideoFocus}
+      isGridEnabled={isGridEnabled}
+      overflowCount={overflowCount}
+      streams={streams}
+      onVideoItemMount={onVideoItemMount}
+      onVideoItemUnmount={onVideoItemUnmount}
+      onVirtualBgDrop={onVirtualBgDrop}
+    />
   );
 };
 

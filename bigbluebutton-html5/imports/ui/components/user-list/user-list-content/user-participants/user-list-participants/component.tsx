@@ -81,20 +81,35 @@ const UserListParticipants: React.FC<UserListParticipantsProps> = ({
 
   const amountOfPages = Math.ceil(count / 50);
   return (
-    (
-      <Styled.UserListColumn
-        onKeyDown={rove}
-        tabIndex={0}
-        role="list"
-      >
-        <Styled.VirtualizedList as="ul" ref={userListRef}>
-          {
-            Array.from({ length: amountOfPages }).map((_, i) => {
-              const isLastItem = amountOfPages === (i + 1);
-              const restOfUsers = count % 50;
-              const key = i;
-              return i === 0
-                ? (
+    <Styled.UserListColumn
+      onKeyDown={rove}
+      tabIndex={0}
+      role="list"
+    >
+      <Styled.VirtualizedList as="ul" ref={userListRef}>
+        {
+          Array.from({ length: amountOfPages }).map((_, i) => {
+            const isLastItem = amountOfPages === (i + 1);
+            const restOfUsers = count % 50;
+            const key = i;
+            return i === 0
+              ? (
+                <UserListParticipantsPageContainer
+                  key={key}
+                  index={i}
+                  isLastItem={isLastItem}
+                  restOfUsers={isLastItem ? restOfUsers : 50}
+                  setVisibleUsers={setVisibleUsers}
+                />
+              )
+              : (
+                <IntersectionWatcher
+                  // eslint-disable-next-line react/no-array-index-key
+                  key={i}
+                  ParentRef={userListRef}
+                  isLastItem={isLastItem}
+                  restOfUsers={isLastItem ? restOfUsers : 50}
+                >
                   <UserListParticipantsPageContainer
                     key={key}
                     index={i}
@@ -102,29 +117,12 @@ const UserListParticipants: React.FC<UserListParticipantsProps> = ({
                     restOfUsers={isLastItem ? restOfUsers : 50}
                     setVisibleUsers={setVisibleUsers}
                   />
-                )
-                : (
-                  <IntersectionWatcher
-                    // eslint-disable-next-line react/no-array-index-key
-                    key={i}
-                    ParentRef={userListRef}
-                    isLastItem={isLastItem}
-                    restOfUsers={isLastItem ? restOfUsers : 50}
-                  >
-                    <UserListParticipantsPageContainer
-                      key={key}
-                      index={i}
-                      isLastItem={isLastItem}
-                      restOfUsers={isLastItem ? restOfUsers : 50}
-                      setVisibleUsers={setVisibleUsers}
-                    />
-                  </IntersectionWatcher>
-                );
-            })
-          }
-        </Styled.VirtualizedList>
-      </Styled.UserListColumn>
-    )
+                </IntersectionWatcher>
+              );
+          })
+        }
+      </Styled.VirtualizedList>
+    </Styled.UserListColumn>
   );
 };
 

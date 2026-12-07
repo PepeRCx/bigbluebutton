@@ -839,7 +839,7 @@
     "app.audio.captions.button.transcription": "Transcrición",
     "app.audio.captions.button.transcriptionSettings": "Axustes da transcrición",
     "app.audio.captions.button.autoDetect": "Detección automática",
-    "app.audio.captions.speech.title": "Transcrición automática",
+    "app.audio.captions.speech.title": "Selecciona a túa lingua para a tradución",
     "app.audio.captions.speech.disabled": "Desactivado",
     "app.audio.captions.speech.unsupported": "O seu navegador non admite o recoñecemento de voz. O seu son non se transcribirá",
     "app.audio.captions.speech.auto": "Detección automática",

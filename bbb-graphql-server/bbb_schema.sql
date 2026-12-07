@@ -309,6 +309,61 @@ CREATE UNLOGGED TABLE "user" (
 CREATE INDEX "idx_user_pk_reverse" on "user" ("userId", "meetingId");
 CREATE INDEX "idx_user_meetingId_extId" ON "user"("meetingId", "extId");
 
+-- ========== TimAI playback and translation work
+
+CREATE UNLOGGED TABLE timai_playback_preference (
+    "meetingId" varchar(100) NOT NULL,
+    "userId" varchar(50) NOT NULL,
+    locale text NOT NULL,
+    "expiresAt" timestamptz NOT NULL,
+    "captionLocale" text,
+    "captionExpiresAt" timestamptz,
+    PRIMARY KEY ("meetingId", "userId"),
+    FOREIGN KEY ("meetingId", "userId") REFERENCES "user" ("meetingId", "userId") ON DELETE CASCADE
+);
+CREATE INDEX idx_timai_preference_expiry ON timai_playback_preference ("expiresAt");
+
+CREATE UNLOGGED TABLE timai_translation_work (
+    "meetingId" varchar(100) NOT NULL REFERENCES "meeting" ("meetingId") ON DELETE CASCADE,
+    "listenerId" varchar(50) NOT NULL,
+    "utteranceId" text NOT NULL,
+    "speakerId" varchar(50) NOT NULL,
+    locale text NOT NULL,
+    state text NOT NULL CHECK (state IN ('translating', 'playing', 'ready', 'failed')),
+    text text,
+    "createdAt" timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "expiresAt" timestamptz NOT NULL,
+    "captionPending" bool NOT NULL DEFAULT false,
+    PRIMARY KEY ("meetingId", "listenerId", "utteranceId"),
+    FOREIGN KEY ("meetingId", "listenerId") REFERENCES "user" ("meetingId", "userId") ON DELETE CASCADE,
+    FOREIGN KEY ("meetingId", "speakerId") REFERENCES "user" ("meetingId", "userId") ON DELETE CASCADE
+);
+
+CREATE INDEX idx_timai_work_speaker ON timai_translation_work ("meetingId", "speakerId");
+CREATE INDEX idx_timai_work_expiry ON timai_translation_work ("expiresAt");
+CREATE INDEX idx_timai_work_status_order ON timai_translation_work
+    ("meetingId", "updatedAt" DESC, "listenerId", "utteranceId");
+CREATE INDEX idx_timai_work_playback_order ON timai_translation_work
+    ("meetingId", "listenerId", "createdAt", "utteranceId") WHERE state = 'playing';
+
+-- The playback API does not expose expiresAt, so exclude stale rows on each read.
+CREATE VIEW v_timai_playback AS
+SELECT "meetingId", "listenerId", "utteranceId", "speakerId", locale, text, "createdAt"
+FROM timai_translation_work
+WHERE state = 'playing' AND "expiresAt" > CURRENT_TIMESTAMP;
+
+-- ========== TimAI translation status view
+-- Keep status active while captions are visible, even if audio has settled.
+-- Keep all states visible until pruning; clients use expiresAt to expire status locally.
+CREATE OR REPLACE VIEW v_timai_translation_status AS
+SELECT "meetingId", "listenerId", locale,
+       CASE WHEN "captionPending" AND state IN ('ready', 'failed') THEN 'playing' ELSE state END AS state,
+       "updatedAt", "expiresAt", "utteranceId"
+FROM timai_translation_work;
+
+-- ========== User triggers and views
+
 -- user (on update raiseHand or away: set new time)
 CREATE OR REPLACE FUNCTION update_user_raiseHand_away_time_trigger_func()
 RETURNS TRIGGER AS $$

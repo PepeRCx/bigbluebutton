@@ -12,6 +12,7 @@ const UserAvatarStyled = styled(UserAvatar)<{
   unhealthyStream: boolean;
   dialIn: boolean;
   presenter: boolean;
+  translationStatus?: 'pending' | 'ready' | 'completed';
 }>`
   height: 60%;
   width: 45%;
@@ -22,6 +23,10 @@ const UserAvatarStyled = styled(UserAvatar)<{
   ${({ unhealthyStream }) => unhealthyStream && `
     filter: grayscale(50%) opacity(50%);
   `}
+
+  & > span[title] {
+    z-index: 4;
+  }
 
   ${({ dialIn }) => dialIn && `
     &:before {

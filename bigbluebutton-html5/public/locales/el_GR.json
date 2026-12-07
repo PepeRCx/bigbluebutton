@@ -836,7 +836,7 @@
     "app.audio.captions.button.transcription": "Μεταγραφή",
     "app.audio.captions.button.transcriptionSettings": "Ρυθμίσεις μεταγραφής",
     "app.audio.captions.button.autoDetect": "Αυτόματος εντοπισμός",
-    "app.audio.captions.speech.title": "Αυτόματη μεταγραφή",
+    "app.audio.captions.speech.title": "Επιλέξτε τη γλώσσα μετάφρασης",
     "app.audio.captions.speech.disabled": "Απενεργοποιημένο",
     "app.audio.captions.speech.unsupported": "Ο φυλλομετρητής σας δεν υποστηρίζει αναγνώριση φωνής. Ο ήχος σας δε θα μεταφερθεί.",
     "app.audio.captions.speech.auto": "Αυτόματος εντοπισμός",

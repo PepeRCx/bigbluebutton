@@ -19,6 +19,10 @@ import { useIsReactionsEnabled } from '/imports/ui/services/features';
 import useWhoIsTalking from '/imports/ui/core/hooks/useWhoIsTalking';
 import useWhoIsUnmuted from '/imports/ui/core/hooks/useWhoIsUnmuted';
 import { getSettingsSingletonInstance } from '/imports/ui/services/settings';
+import {
+  translationStatusMessages,
+  useTimAITranslationStatus,
+} from '/imports/ui/components/audio/audio-graphql/audio-captions/translationStatus';
 
 const messages = defineMessages({
   moderator: {
@@ -49,6 +53,7 @@ const messages = defineMessages({
     id: 'app.userList.you',
     description: 'Text for identifying your user',
   },
+
 });
 
 const { isChrome, isFirefox, isEdge } = browserInfo;
@@ -103,6 +108,7 @@ const UserListItem: React.FC<UserListItemProps> = ({ user, lockSettings, index }
   }
 
   const intl = useIntl();
+  const translationStatus = useTimAITranslationStatus(user.userId, user.captionLocale);
   const { data: talkingUsers } = useWhoIsTalking();
   const { data: unmutedUsers } = useWhoIsUnmuted();
   const voiceUser = {
@@ -249,6 +255,14 @@ const UserListItem: React.FC<UserListItemProps> = ({ user, lockSettings, index }
         isEdge={isEdge}
       >
         {avatarContent}
+        {translationStatus && (
+          <Styled.TranslationStatusDot
+            pending={translationStatus === 'pending' || translationStatus === 'failed'}
+            role="status"
+            aria-live="polite"
+            aria-label={`${user.name}: ${intl.formatMessage(translationStatusMessages[translationStatus])}`}
+          />
+        )}
       </Styled.Avatar>
       <Styled.UserNameContainer>
         <Styled.UserName>
@@ -263,6 +277,7 @@ const UserListItem: React.FC<UserListItemProps> = ({ user, lockSettings, index }
         </Styled.UserNameSub>
       </Styled.UserNameContainer>
       {renderUserListItemIconsFromPlugin(userItemsFromPlugin)}
+
     </Styled.UserItemContents>
   );
 };

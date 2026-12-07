@@ -2,10 +2,12 @@ import { gql } from '@apollo/client';
 import { User } from '/imports/ui/Types/user';
 
 export interface Caption {
+  userId: string;
   user: Pick<User, 'avatar' | 'color' | 'isModerator' | 'name'>;
   captionText: string;
   captionId: string;
   captionType: string;
+  locale: string;
   createdAt: string;
 }
 
@@ -26,13 +28,16 @@ export interface GetAudioCaptions {
   }>;
 }
 
-// Subscription that filters by locale AND excludes current user's own captions
 export const GET_CAPTIONS = gql`
   subscription getCaptions($locale: String!, $excludeUserId: String!) {
     caption(where: {
       locale: {_eq: $locale},
       userId: {_neq: $excludeUserId}
-    }) {
+    }, order_by: [
+      {createdAt: asc},
+      {captionId: asc}
+    ]) {
+      userId
       user {
         avatar
         color
@@ -42,6 +47,7 @@ export const GET_CAPTIONS = gql`
       captionText
       captionId
       captionType
+      locale
       createdAt
     }
   }

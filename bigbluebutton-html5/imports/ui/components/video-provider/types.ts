@@ -2,6 +2,7 @@ import { VIDEO_TYPES } from './enums';
 
 export type User = {
   userId: string;
+  captionLocale: string;
   pinned: boolean;
   nameSortable: string;
   name: string;

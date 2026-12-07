@@ -1,12 +1,13 @@
 import { RedisMessage, RedisMessageOrArray } from '../types';
 import { throwErrorIfInvalidInput } from "../imports/validation";
-import { translateToAllLanguages, isAzureTranslatorEnabled, getSupportedLocales } from '../services/azureTranslator';
+import { getTargetLocales } from '../services/meetingCaptionDemand';
+import { translateText, getSupportedLocales, isTranslationEnabled } from '../services/translationService';
 
 /**
  * Builds Redis message(s) for caption submission.
  *
- * When Azure Translator is enabled and the caption is final (isFinal=true),
- * this will translate the transcript to all supported languages and return
+ * When translation is enabled and the caption is final (isFinal=true),
+ * this will translate the transcript to the current target locales and return
  * multiple messages - one for the original caption and one for each translation.
  */
 export default async function buildRedisMessage(
@@ -58,7 +59,7 @@ export default async function buildRedisMessage(
   };
 
   // If not final or translation disabled, return only the original message
-  if (!isFinal || !isAzureTranslatorEnabled() || !transcript.trim()) {
+  if (!isFinal || !isTranslationEnabled() || !transcript.trim()) {
     return originalMessage;
   }
 
@@ -68,8 +69,13 @@ export default async function buildRedisMessage(
     return originalMessage;
   }
 
-  // Translate to all other supported languages
-  const translations = await translateToAllLanguages(transcript, sourceLocale);
+  const targetLocales = await getTargetLocales(meetingId, sourceLocale, supportedLocales);
+
+  if (targetLocales.length === 0) {
+    return originalMessage;
+  }
+
+  const translations = await translateText(transcript, sourceLocale, targetLocales);
 
   if (translations.length === 0) {
     return originalMessage;

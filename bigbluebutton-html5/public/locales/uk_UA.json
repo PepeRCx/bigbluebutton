@@ -835,7 +835,7 @@
     "app.audio.captions.button.transcription": "Транскрипція",
     "app.audio.captions.button.transcriptionSettings": "Налаштування транскрипції",
     "app.audio.captions.button.autoDetect": "Автоматично визначити",
-    "app.audio.captions.speech.title": "Автоматична транскрипція",
+    "app.audio.captions.speech.title": "Виберіть мову перекладу",
     "app.audio.captions.speech.disabled": "Вимкнено",
     "app.audio.captions.speech.unsupported": "Ваш веб-оглядач не підтримує розпізнавання мови. Аудіо не буде переведено в титри.",
     "app.audio.captions.speech.auto": "Автоматично визначити",

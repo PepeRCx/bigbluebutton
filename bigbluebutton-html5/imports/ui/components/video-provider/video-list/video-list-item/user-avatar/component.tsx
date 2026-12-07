@@ -1,5 +1,6 @@
 import React from 'react';
 import Styled from './styles';
+
 import { User, VideoItem } from '/imports/ui/components/video-provider/types';
 
 interface UserAvatarVideoProps {
@@ -18,6 +19,7 @@ const UserAvatarVideo: React.FC<UserAvatarVideoProps> = (props) => {
     user, stream, unhealthyStream, squeezed, voiceUser = { talking: false },
   } = props;
   const data = { ...user, ...stream };
+
   const {
     name = '', color = '', avatar = '', isModerator,
   } = data;
@@ -48,6 +50,7 @@ const UserAvatarVideo: React.FC<UserAvatarVideoProps> = (props) => {
       unhealthyStream={unhealthyStream}
       talking={talking}
       whiteboardAccess={undefined}
+      translationStatus={undefined}
     >
       {handleUserIcon()}
     </Styled.UserAvatarStyled>

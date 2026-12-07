@@ -65,9 +65,15 @@ const getSpeechProvider = () => {
 export const isWebSpeechApi = () => getSpeechProvider() === 'webspeech';
 export const isGladia = () => getSpeechProvider() === 'gladia';
 export const isAzure = () => getSpeechProvider() === 'azure';
+export const isTimAi = () => getSpeechProvider() === 'tim-ai';
+
+const TIM_AI_LOCALES = [
+  'en-US', 'de-DE', 'es-ES', 'fr-FR',
+];
 
 export const getSpeechVoices = () => {
   const LANGUAGES = window.meetingClientSettings.public.app.audioCaptions.language.available;
+  if (isTimAi()) return TIM_AI_LOCALES;
   if (!isWebSpeechApi()) return LANGUAGES;
   if (!hasSpeechRecognitionSupport()) return null;
 
@@ -122,6 +128,7 @@ export default {
   useFixedLocale,
   isGladia,
   isAzure,
+  isTimAi,
   splitTranscript,
   getLocaleName,
 };
