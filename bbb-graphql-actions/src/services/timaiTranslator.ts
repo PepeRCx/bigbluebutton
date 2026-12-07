@@ -38,9 +38,7 @@ async function translateWithWebSocket(
   return new Promise<string>((resolve, reject) => {
     const ws = new WebSocket(TIMAI_TRANSLATE_URL);
     let completed = false;
-    let finalReceived = false;
     let partialText = '';
-    let finalText = '';
 
     const timeout = setTimeout(() => {
       if (completed) {
@@ -48,7 +46,7 @@ async function translateWithWebSocket(
       }
 
       completed = true;
-      ws.close();
+      ws.terminate();
       reject(new Error(`Timed out waiting for Tim AI translation: ${sourceLocale} -> ${targetLocale}`));
     }, TRANSLATION_TIMEOUT_MS);
 
@@ -67,11 +65,13 @@ async function translateWithWebSocket(
     });
 
     ws.on('message', (data) => {
+      if (completed) return;
       let message: TimAITranslateMessage;
 
       try {
         message = JSON.parse(data.toString()) as TimAITranslateMessage;
-      } catch (error) {
+        if (!message || typeof message.type !== 'string') throw new Error('Missing message type');
+      } catch {
         finish(() => {
           ws.close();
           reject(new Error(`Invalid Tim AI translation response for ${targetLocale}`));
@@ -98,16 +98,20 @@ async function translateWithWebSocket(
       }
 
       if (message.type === 'final') {
-        finalReceived = true;
-        finalText = message.text || partialText;
-        ws.send(JSON.stringify({ type: 'end' }));
+        // This socket carries one request. The final result is authoritative;
+        // the later stream shutdown must not hold up this target's completion.
+        finish(() => {
+          ws.send(JSON.stringify({ type: 'end' }));
+          ws.close();
+          resolve(message.text || partialText);
+        });
         return;
       }
 
       if (message.type === 'done') {
         finish(() => {
           ws.close();
-          resolve(finalText || partialText);
+          reject(new Error(`Tim AI translation ended without a final result for ${targetLocale}`));
         });
       }
     });
@@ -120,20 +124,21 @@ async function translateWithWebSocket(
     });
 
     ws.on('close', () => {
-      if (!completed && finalReceived) {
-        finish(() => {
-          resolve(finalText || partialText);
-        });
-        return;
-      }
-
-      if (!completed) {
-        finish(() => {
-          reject(new Error(`Tim AI translation socket closed before completion for ${targetLocale}`));
-        });
-      }
+      finish(() => {
+        reject(new Error(`Tim AI translation socket closed before completion for ${targetLocale}`));
+      });
     });
   });
+}
+
+// A single target can settle without waiting for any other translation socket.
+export async function translateTextForLocale(
+  text: string,
+  sourceLocale: string,
+  targetLocale: string,
+): Promise<string> {
+  if (!isTimAITranslatorEnabled() || !text.trim()) return '';
+  return (await translateWithWebSocket(text, sourceLocale, targetLocale)).trim();
 }
 
 export async function translateText(
@@ -170,10 +175,8 @@ export async function translateText(
   const settledTranslations = await Promise.all(
     validTargetLocales.map(async (locale) => {
       try {
-        const translatedText = await translateWithWebSocket(text, sourceLocale, locale);
-        return translatedText.trim()
-          ? { locale, text: translatedText.trim() }
-          : null;
+        const translatedText = await translateTextForLocale(text, sourceLocale, locale);
+        return translatedText ? { locale, text: translatedText } : null;
       } catch (error) {
         console.error(`[TimAI-Translator] Translation failed for ${locale}:`, error);
         return null;
