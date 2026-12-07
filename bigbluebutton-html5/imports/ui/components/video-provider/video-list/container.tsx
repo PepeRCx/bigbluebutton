@@ -15,9 +15,6 @@ import { HookEvents } from 'bigbluebutton-html-plugin-sdk/dist/cjs/core/enum';
 import { DomElementManipulationHooks } from 'bigbluebutton-html-plugin-sdk/dist/cjs/dom-element-manipulation/enums';
 import { UpdatedEventDetails } from 'bigbluebutton-html-plugin-sdk/dist/cjs/core/types';
 import { UserCameraHelperAreas } from '../../plugins-engine/extensible-areas/components/user-camera-helper/types';
-import useTimAITranslationStatuses, {
-  TimAITranslationStatusContext,
-} from '/imports/ui/components/audio/audio-graphql/audio-captions/translationStatus';
 
 interface VideoListContainerProps {
   streams: VideoItem[];
@@ -48,7 +45,6 @@ const VideoListContainer: React.FC<VideoListContainerProps> = (props) => {
     onVirtualBgDrop,
   } = props;
   const numberOfPages = useNumberOfPages();
-  const translationStatuses = useTimAITranslationStatuses();
 
   const { pluginsExtensibleAreasAggregatedState } = useContext(PluginsContext);
 
@@ -102,30 +98,26 @@ const VideoListContainer: React.FC<VideoListContainerProps> = (props) => {
     });
   }
 
+  if (!streams.length) return null;
+
   return (
-    <TimAITranslationStatusContext.Provider value={translationStatuses}>
-      {!streams.length
-        ? null
-        : (
-          <VideoList
-            pluginUserCameraHelperPerPosition={pluginUserCameraHelperPerPosition}
-            layoutType={layoutType}
-            setUserCamerasRequestedFromPlugin={setUserCamerasRequestedFromPlugin}
-            layoutContextDispatch={layoutContextDispatch}
-            numberOfPages={numberOfPages}
-            currentVideoPageIndex={currentVideoPageIndex}
-            cameraDock={cameraDock}
-            focusedId={focusedId}
-            handleVideoFocus={handleVideoFocus}
-            isGridEnabled={isGridEnabled}
-            overflowCount={overflowCount}
-            streams={streams}
-            onVideoItemMount={onVideoItemMount}
-            onVideoItemUnmount={onVideoItemUnmount}
-            onVirtualBgDrop={onVirtualBgDrop}
-          />
-        )}
-    </TimAITranslationStatusContext.Provider>
+    <VideoList
+      pluginUserCameraHelperPerPosition={pluginUserCameraHelperPerPosition}
+      layoutType={layoutType}
+      setUserCamerasRequestedFromPlugin={setUserCamerasRequestedFromPlugin}
+      layoutContextDispatch={layoutContextDispatch}
+      numberOfPages={numberOfPages}
+      currentVideoPageIndex={currentVideoPageIndex}
+      cameraDock={cameraDock}
+      focusedId={focusedId}
+      handleVideoFocus={handleVideoFocus}
+      isGridEnabled={isGridEnabled}
+      overflowCount={overflowCount}
+      streams={streams}
+      onVideoItemMount={onVideoItemMount}
+      onVideoItemUnmount={onVideoItemUnmount}
+      onVirtualBgDrop={onVirtualBgDrop}
+    />
   );
 };
 
