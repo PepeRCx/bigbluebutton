@@ -9,6 +9,7 @@ import { ValidationError } from './types/ValidationError';
 import { synthesizeSpeech, isAzureTTSEnabled } from './services/azureTTS';
 import { isAzureSTTEnabled } from './services/azureSpeechToText';
 import { syncMeetingCaptionDemandFromAction } from './services/meetingCaptionDemand';
+import { handleTimAIPlaybackAction, startTranslationWorkCleanup } from './services/timaiTranslationWork';
 import { initializeSTTWebSocket, getActiveConnectionCount } from './websocket/sttHandler';
 import { synthesizeSpeech as timaiSynthesizeSpeech, isTimAITtsEnabled } from './services/timaiTTS';
 import { isTimAISttEnabled } from './services/timaiSTT';
@@ -23,6 +24,7 @@ const server = createServer(app);
 
 // Create and configure Redis client
 const redisClient = createRedisClient();
+startTranslationWorkCleanup();
 
 // Create WebSocket servers in noServer mode so they don't register
 // their own upgrade listeners (which conflict and return 400 for
@@ -62,6 +64,11 @@ app.post('/', async (req: Request, res: Response) => {
       console.debug('-------------------------------------------');
       console.debug(actionName);
       console.debug(sessionVariables);
+    }
+
+    if (await handleTimAIPlaybackAction(actionName, sessionVariables, input)) {
+      res.status(200).json(true);
+      return;
     }
 
     // Build messages using received information (may return multiple messages).
