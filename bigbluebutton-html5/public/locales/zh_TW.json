@@ -841,7 +841,7 @@
     "app.audio.captions.button.transcription": "轉錄",
     "app.audio.captions.button.transcriptionSettings": "轉錄設定",
     "app.audio.captions.button.autoDetect": "自動偵測",
-    "app.audio.captions.speech.title": "自動轉錄",
+    "app.audio.captions.speech.title": "選擇要翻譯的語言",
     "app.audio.captions.speech.disabled": "已禁用",
     "app.audio.captions.speech.unsupported": "您的瀏覽器不支援語音識別。您的音頻將不會被轉錄",
     "app.audio.captions.speech.auto": "自動偵測",
