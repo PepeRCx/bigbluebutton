@@ -841,7 +841,7 @@
     "app.audio.captions.button.transcription": "Транскрипция",
     "app.audio.captions.button.transcriptionSettings": "Настройки транскрипции",
     "app.audio.captions.button.autoDetect": "Автоопределение",
-    "app.audio.captions.speech.title": "Автоматическая транскрипция",
+    "app.audio.captions.speech.title": "Выберите язык перевода",
     "app.audio.captions.speech.disabled": "Отключено",
     "app.audio.captions.speech.unsupported": "Ваш браузер не поддерживает распознавание речи. Ваше аудио не будет транскрибировано",
     "app.audio.captions.speech.auto": "Автоопределение",
